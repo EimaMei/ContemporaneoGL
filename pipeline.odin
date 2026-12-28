@@ -1,0 +1,205 @@
+package ContemporaneoGL
+
+
+/* OpenGL representation of a pipeline (pipelines don't exist per se in OpenGL). */
+Pipeline :: struct {
+	/* Allocator used to allocate the structure. */
+	alloc: runtime.Allocator,
+	/* Program ID. */
+	program: u32,
+	/* Topology used for draw commands which use this pipeline. */
+	topology: Topology,
+}
+
+/* Interpretation scheme that determines how a stream of vertices is represented when being rendered. */
+Topology :: enum i32 {
+	/* Equivalent to 'GL_TRIANGLES'. */
+	Triangle_List,
+	/* Equivalent to 'GL_TRIANGLE_STRIP'. */
+	Triangle_Strip,
+	/* Equivalent to 'GL_TRIANGLE_FAN'. */
+	Triangle_Fan,
+}
+
+/*
+ * Describes how the rastizer should function.
+ *
+ * IMPORTANT NOTE: Because of how OpenGL (with it being 2 APIs), CGL cannot set the sample count nor the depth & stencil
+ * formats of the window framebuffer. To counteract this, the library checks if the window framebuffer corresponds to the
+ * rasterizer's description. If it doesn't, either 'PipelineCreation_WrongSampleCount' or
+ * 'PipelineCreation_WrongDepthStencilFormat' is emitted, meaning you have to check if your library of choice creates
+ * the OpenGL context you want. */
+Rasterizer_Description :: struct #all_or_none {
+	/* See type's documentation. */
+	topology: Topology,
+	/* See type's documentation. */
+	cull: Cull,
+	/* Enables alpha-to-coverage, converting fragment alpha into a multisample coverage mask. */
+	alpha_to_coverage: bool,
+	/* Number of samples used for multisample rendering. */
+	sample_count: i32,
+	/* Format of the depth-stencil attachment used by the pipeline. */
+	depth_stencil_format: TextureFormat,
+}
+
+Rasterizer_Description_default :: #force_inline proc "contextless" (out: ^Rasterizer_Description) {
+	out^ = {
+		topology = .Triangle_List,
+		cull = .None,
+		alpha_to_coverage = false,
+		sample_count = 1,
+		depth_stencil_format = .None 
+	}
+}
+
+/* Rasterization operation that determines if a triangle should be discarded based on its facing direction */
+Cull :: enum i32 {
+	/* No culling. */
+	None,
+	/* Counter-clockwise winding defines front-facing polygons. Back-facing polygons are culled. */
+	CounterClockwise,
+	/* Clockwise winding defines front-facing polygons. Back-facing polygons are culled. */
+	Clockwise,
+	/* Cull all polygons, regardless of their winding. */
+	All
+}
+
+createPipeline :: proc(vertex_shader_glsl, pixel_shader_glsl: string,
+                       desc: Rasterizer_Description,
+                       alloc := context.allocator,
+                       loc := #caller_location) -> (p: ^Pipeline) {
+	err: runtime.Allocator_Error
+	p, err = new(Pipeline, alloc)
+	switch err {
+		case .None: {}
+		case .Out_Of_Memory: error(.OutOfMemory, loc); return
+		case .Invalid_Pointer, .Invalid_Argument: error(.InvalidArgument, loc); return
+		case .Mode_Not_Implemented: error(.Unsupported, loc); return
+	}
+	p.alloc = alloc
+   
+	shaders := []string{vertex_shader_glsl, pixel_shader_glsl}
+
+	for &shader in shaders {
+		copy := shader
+		line, is_ok := strings.split_lines_iterator(&copy)
+
+		if strings.index(line, "#version") != -1 {
+			continue
+		}
+
+		b := strings.builder_make_len_cap(0, 16 + len(shader), context.temp_allocator, loc) or_continue
+		strings.write_string(&b, "#version ")
+		strings.write_byte(&b, '0' + cast(byte)ctx.info.version[0])
+		strings.write_byte(&b, '0' + cast(byte)ctx.info.version[1])
+		strings.write_string(&b, "0\n\n")
+		strings.write_string(&b, shader)
+
+		shader = strings.to_string(b)
+	}
+
+	is_ok: bool
+	p.program, is_ok = gl.load_shaders_source(shaders[0], shaders[1])
+	if !is_ok {
+		error(.PipelineCreation_FailedProgram, loc = loc)
+		return
+	}
+
+	p.topology = desc.topology
+
+	switch desc.cull {
+	case .None:
+		gl.Disable(gl.CULL_FACE)
+
+	case .CounterClockwise:
+		gl.Enable(gl.CULL_FACE)
+		gl.FrontFace(gl.CCW)
+		gl.CullFace(gl.BACK)
+
+	case .Clockwise:
+		gl.Enable(gl.CULL_FACE)
+		gl.FrontFace(gl.CW)
+		gl.CullFace(gl.BACK)
+
+	case .All:
+		gl.Enable(gl.CULL_FACE)
+		gl.CullFace(gl.FRONT_AND_BACK)
+	}
+
+	if desc.alpha_to_coverage { gl.Enable(gl.SAMPLE_ALPHA_TO_COVERAGE) }
+	else                      { gl.Disable(gl.SAMPLE_ALPHA_TO_COVERAGE) }
+
+	samples: i32
+	gl.GetIntegerv(gl.SAMPLES, &samples)
+
+	switch {
+	case desc.sample_count == 1 && (samples == 0 || samples == 1): {}
+	case desc.sample_count > 1 && desc.sample_count == samples: {}
+	case desc.sample_count <= 0: error(.InvalidArgument, loc = loc)
+	case: error(.PipelineCreation_WrongSampleCount, loc = loc)
+	}
+
+	if desc.depth_stencil_format != .None {
+		depth_bit_size, stencil_bit_size, depth_format, stencil_format: i32
+		gl.GetFramebufferAttachmentParameteriv(
+			gl.DRAW_FRAMEBUFFER,
+			gl.DEPTH,
+			gl.FRAMEBUFFER_ATTACHMENT_DEPTH_SIZE,
+			&depth_bit_size
+		)
+		gl.GetFramebufferAttachmentParameteriv(
+			gl.DRAW_FRAMEBUFFER,
+			gl.STENCIL,
+			gl.FRAMEBUFFER_ATTACHMENT_STENCIL_SIZE,
+			&stencil_bit_size
+		)
+		gl.GetFramebufferAttachmentParameteriv(
+			gl.DRAW_FRAMEBUFFER,
+			gl.DEPTH,
+			gl.FRAMEBUFFER_ATTACHMENT_COMPONENT_TYPE,
+			&depth_format
+		)
+		gl.GetFramebufferAttachmentParameteriv(
+			gl.DRAW_FRAMEBUFFER,
+			gl.STENCIL,
+			gl.FRAMEBUFFER_ATTACHMENT_COMPONENT_TYPE,
+			&stencil_format
+		)
+
+		switch {
+		case desc.depth_stencil_format == .Depth16_UnsignedNormalized &&
+			depth_bit_size >= 16 &&
+			depth_format == gl.UNSIGNED_NORMALIZED: {}
+
+		case desc.depth_stencil_format == .Depth24_UnsignedNormalized_Stencil8_UnsignedInt &&
+			depth_bit_size >= 24 &&
+			depth_format == gl.UNSIGNED_NORMALIZED &&
+			stencil_bit_size >= 8 &&
+			(stencil_format == gl.UNSIGNED_NORMALIZED || stencil_format == gl.UNSIGNED_INT): {}
+
+		case desc.depth_stencil_format == .Depth32_Float &&
+			depth_bit_size >= 32 &&
+			depth_format == gl.FLOAT: {}
+
+		case desc.depth_stencil_format == .Depth32_Float_Stencil8_UnsignedInt &&
+			depth_bit_size >= 32 &&
+			depth_format == gl.UNSIGNED_NORMALIZED &&
+			stencil_bit_size >= 8 &&
+			stencil_format == gl.UNSIGNED_NORMALIZED: {}
+
+		case: error(.PipelineCreation_WrongDepthStencilFormat, loc)
+		}
+	}
+
+	return
+}
+
+destroyPipeline :: proc(p: ^Pipeline) {
+	defer runtime.free(p, p.alloc)
+	defer gl.DeleteProgram(p.program)
+}
+
+
+import "base:runtime"
+import gl "vendor:OpenGL"
+import "core:strings"
