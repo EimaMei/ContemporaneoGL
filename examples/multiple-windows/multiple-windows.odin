@@ -1,6 +1,6 @@
 package main
 
-import gpu "../.."
+import gpu "../../ContemporaneoGL"
 import RGFW "../RGFW"
 
 main :: proc() {
