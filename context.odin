@@ -27,25 +27,18 @@ ctx: struct {
 	using _private: struct {
 		/* Festures used (equivalent to 'all_features & ~excluded_features'). */
 		features: OpenGL_Features,
-		
-		/* A dummy VAO is required for OpenGL 3.0+. Gets destroyed when context is also destroyed. */
-		dummy_vao: u32,
-		/* Current shader program. */
-		current_program: u32,
-		/* Current SSBO/IBO/DIC buffer. */
-		current: [BufferType]u32,
+		/* Currently bound swapchain.  */
+		current_swapchain: ^Swapchain,
 	},
 }
 
 /* User-specified options that describe 1) how the context should be created and 2) how certain behavior as well as features
  * should be handled. */
 Context_Description :: struct #all_or_none {
-	/* See type documentation. Used internally for loading neccesary. OpenGL procedures. _Cannot_ be nil. */
+	/* See type documentation. Used internally for loading neccesary OpenGL procedures. Mandatory. */
 	get_proc_address: Proc_GetProcAddress,
-	/* See type documentation. Used for drawing on multiple windows. Can be nil. */
+	/* See type documentation. Used for drawing on multiple windows. Mandatory. */
 	make_current_window: Proc_MakeCurrentContext,
-	/* Raw pointer that represents a window. Used in conjuction with 'make_current_window'. Can be nil. */
-	current_window: rawptr,
 
 	/* See type documentation. Can be nil. */
 	flags: Context_Flags,
@@ -62,7 +55,6 @@ Context_Description_default :: #force_inline proc(desc: ^Context_Description,
 	desc^ = {
 		get_proc_address = get_proc_address,
 		make_current_window = nil,
-		current_window = nil,
 
 		flags = {},
 		logger = {},
@@ -81,14 +73,20 @@ Proc_MakeCurrentContext :: #type proc (window: rawptr)
 Context_Flags :: bit_set[Context_Flag]
 
 Context_Flag :: enum {
-	/* Enables OpenGL 4.3's 'DebugMessageCallback' debugging feature. Mildly useful for debugging. */
-	OpenGL_DebugCallback,
+	/* Enables obnoxious validation for certain library calls. Might decrease performance or make the program panic if
+	 * incorrect behavior is caught. */
+	Debug_PedanticValidation,
+	/* Enables OpenGL 4.3's 'DebugMessageCallback' feature. Mildly useful for debugging. */
+	Debug_OpenGLCallback,
 	/* When an error occurs in the library (as opposed to a warning), the program panics. */
-	DebugPanicOnError,
+	Debug_PanicOnError,
 
 	/* Enable sRGB via base OpenGL. */
 	sRGB,
 }
+
+/* TODO */
+Context_FlagsDebug :: Context_Flags{.Debug_PedanticValidation, .Debug_OpenGLCallback, .Debug_PanicOnError}
 
 /* A set of OpenGL procedures or extensions used (or planned to be used) by the library. */
 OpenGL_Features :: bit_set[OpenGL_Feature]
@@ -99,7 +97,7 @@ OpenGL_Feature :: enum {
 	ShaderStorage,
 	PolygonOffsetClamp,
 	DebugCallback,
-	TexStorage2D,
+	TexStorage,
 	BindlessTextures,
 	SPIRV,
 	Semaphores,
@@ -110,14 +108,10 @@ OpenGL_Feature :: enum {
 
 /* Creates the CGL context. Has to only be called once. */
 createContext :: proc(desc: Context_Description, loc := #caller_location) {
-	assert(desc.get_proc_address != nil, loc = loc)
+	assert(desc.get_proc_address != nil, "You must provide a GetProcAddress in order to load OpenGL procedures.", loc = loc)
+	assert(desc.make_current_window != nil, "You must provide a 'make_current_window' in order to enable rendering on a specific window.", loc = loc)
 	ctx.desc = desc
 
-	if ctx.make_current_window != nil {
-		assert(ctx.current_window != nil, loc = loc)
-		ctx.make_current_window(ctx.current_window)
-	}
-	
 	{
 		set_proc_address :: proc(p: rawptr, name: cstring) {
 			(cast(^rawptr)p)^ = ctx.get_proc_address(name)
@@ -148,7 +142,7 @@ createContext :: proc(desc: Context_Description, loc := #caller_location) {
 			case x >= 45: features |= {.DirectStateAccess};             fallthrough
 			case x >= 44: features |= {.BufferStorage};                 fallthrough
 			case x >= 43: features |= {.ShaderStorage, .DebugCallback}; fallthrough
-			case x >= 42: features |= {.TexStorage2D};                  fallthrough
+			case x >= 42: features |= {.TexStorage};                    fallthrough
 			case:
 				if x < 45 {
 					warning(.OpenGL_LowVersion, loc)
@@ -186,10 +180,10 @@ createContext :: proc(desc: Context_Description, loc := #caller_location) {
 		ctx.features = ctx.info.all_features & ~ctx.opengl_features_to_exclude
 	}
 
-	if .OpenGL_DebugCallback in ctx.flags {
+	if .Debug_OpenGLCallback in ctx.flags {
 		if .DebugCallback not_in ctx.features {
-			ctx.flags &= ~{.OpenGL_DebugCallback}
-			error(.MissingFeature, loc)
+			ctx.flags &= ~{.Debug_OpenGLCallback}
+			warning(.MissingFeature, loc)
 		}
 		else {
 			gl.Enable(gl.DEBUG_OUTPUT)
@@ -233,37 +227,28 @@ createContext :: proc(desc: Context_Description, loc := #caller_location) {
 
 		if !gl.IsEnabled(gl.FRAMEBUFFER_SRGB) {
 			ctx.flags &= ~{.sRGB}
-			error(.MissingFeature, loc)
+			warning(.MissingFeature, loc)
 		}
 	}
 	else {
 		gl.Disable(gl.FRAMEBUFFER_SRGB)
 	}
 
-	gl.CreateVertexArrays(1, &ctx.dummy_vao)
-	gl.BindVertexArray(ctx.dummy_vao)
-
-	depth_stencil: DepthStencilDescription
-	depthStencilDescription_default(&depth_stencil)
+	depth_stencil: DepthStencil_Description
+	DepthStencil_Description_default(&depth_stencil)
 	setDepthStencilState(depth_stencil)
 
-	blend: BlendDescription
-	BlendDescription_default(&blend)
+	blend: Blend_Description
+	Blend_Description_default(&blend)
 	setBlendState(blend)
-}
-
-/* Destroys the CGL context. Has to only be called once. */
-destroyContext :: proc() {
-	gl.DeleteVertexArrays(1, &ctx.dummy_vao)
-	ctx = {}
 }
 
 context_hasFeature :: #force_inline proc "contextless" (feature: OpenGL_Feature) -> bool {
 	return feature in ctx.features
 }
 
-context_isEnabled_sRGB :: #force_inline proc "contextless" () -> bool {
-	return .sRGB in ctx.flags
+context_isEnabled :: #force_inline proc "contextless" (flag: Context_Flag) -> bool {
+	return flag in ctx.flags
 }
 
 
@@ -317,21 +302,21 @@ Warning :: enum i32 {
 }
 
 /* Emits a log_pkg. */
-log :: proc(info: Log, loc: runtime.Source_Code_Location) {
+log :: proc(info: Log, loc: runtime.Source_Code_Location, additional: any = nil) {
 	context.logger = ctx.logger
 
 	switch type in info {
 	case Error:
-		if .DebugPanicOnError not_in ctx.flags {
-			log_pkg.error("Error:", type, location = loc)
+		if .Debug_PanicOnError not_in ctx.flags {
+			log_pkg.error("Error:", type, additional, location = loc)
 		}
 		else {
-			log_pkg.panic("Error:", type, location = loc)
+			log_pkg.panic("Error:", type, additional, location = loc)
 		}
 
 
 	case Warning:
-		log_pkg.warn("Warning:", type, location = loc)
+		log_pkg.warn("Warning:", type, additional, location = loc)
 	}
 }
 

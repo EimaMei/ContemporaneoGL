@@ -121,15 +121,12 @@ TextureViewDescription_default :: #force_inline proc "contextless" (out: ^Textur
 
 
 createTexture :: proc(desc: TextureDescription, loc := #caller_location) -> (tex: Texture) {
+	if !_ensure_features({.TexStorage, .DirectStateAccess}, loc) { return }
 	if desc.format == .None {
 		error(.UnspecifiedTextureFormat, loc = loc)
 		return
 	}
 
-	if .DirectStateAccess not_in ctx.features {
-		error(.Unsupported, loc = loc)
-		return
-	}
 	tex.usage = desc.usage
 	tex.type = desc.type
 	tex.format = desc.format
@@ -261,16 +258,9 @@ copyToTexture :: proc(tex: Texture, data: [^]u8, desc: TextureDescription, offse
 }
 
 texture_createView :: proc(tex: Texture, desc: TextureViewDescription, loc := #caller_location) -> (view: Texture) {
+	if !_ensure_features({.BindlessTextures, .DirectStateAccess}, loc) { return }
 	if tex.id == 0 {
 		error(.InvalidTexture, loc = loc)
-		return
-	}
-	if .DirectStateAccess not_in ctx.features {
-		error(.Unsupported, loc = loc)
-		return
-	}
-	if .BindlessTextures not_in ctx.features {
-		error(.Unsupported, loc = loc)
 		return
 	}
 
@@ -323,10 +313,8 @@ texture_createView :: proc(tex: Texture, desc: TextureViewDescription, loc := #c
 		layer_count
 	)
 
-	if .BindlessTextures in ctx.features {
-		view.handle = gl.GetTextureHandleARB(view.id)
-		gl.MakeTextureHandleResidentARB(view.handle)
-	}
+	view.handle = gl.GetTextureHandleARB(view.id)
+	gl.MakeTextureHandleResidentARB(view.handle)
 
 	return
 }

@@ -9,16 +9,16 @@ main :: proc() {
 	win := window_init_RGFW()
 	defer window_destroy_RGFW(win)
 
-	// Describe how CGL context shall be made. See the type's documentation for further information.
+	/* Describe how CGL context shall be made. See the type's documentation for further information. */
 	desc := gpu.Context_Description{
+		// These two procedures are mandatory to run CGL.
 		get_proc_address = window_getProcessAddress_OpenGL,
-		// This field can be nil as long as you don't plan to have multiple windows to render on.
-		make_current_window = nil,
-		// This field is not utilized if 'make_current_window' is nil, therefore it can be nil.
-		current_window = nil,
+		make_current_window = window_makeCurrentWindow_OpenGL,
 
-		flags = {.OpenGL_DebugCallback, .DebugPanicOnError},
-		// It's recommended that for errors and warnings you set any kind of valid logger as by default Odin doesn't do that.
+		// If you want full debug capabilities, you can use 'gpu.Context_FlagsDebug'. Note that it might affect performance.
+		flags = {},
+		/* It's recommended that for errors and warnings you set any kind of valid logger beforehand as by default Odin doesn't
+		 * create one. */
 		logger = context.logger,
 
 		opengl_features_to_exclude = {}
@@ -26,7 +26,13 @@ main :: proc() {
 
 	/* Create the context. This has to be called once. */
 	gpu.createContext(desc)
-    defer gpu.destroyContext()
+
+	/* TODO */
+	desc_swapchain: gpu.Swapchain_Description
+	desc_swapchain.window = win
+
+	swapchain := gpu.createSwapchain(desc_swapchain)
+	defer gpu.destroySwapchain(swapchain)
 
 	pipeline_desc: gpu.Rasterizer_Description
 	gpu.Rasterizer_Description_default(&pipeline_desc)
@@ -74,7 +80,7 @@ main :: proc() {
 	/* TODO */
 	cmd: gpu.CommandContext
 	gpu.CommandBuffer_init(&cmd)
-	
+
 	for !RGFW.window_shouldClose(win) {
 		RGFW.pollEvents()
 
@@ -91,11 +97,12 @@ main :: proc() {
 		RGFW.window_getSize(win, &desc_render_pass.viewport.z, &desc_render_pass.viewport.w)
 
 		/* TODO */
-		gpu.beginRenderPass(&cmd, desc_render_pass)
-		defer gpu.endRenderPass(&cmd)
+		gpu.beginRenderPass(&cmd, desc_render_pass); {
+			defer gpu.endRenderPass(&cmd)
 
-		gpu.setPipeline(&cmd, pipeline)
-		gpu.drawIndexed(cmd, .Unsigned_8bit, mem_indices, len(indices))
+			gpu.setPipeline(pipeline)
+			gpu.drawIndexed(.Unsigned_8bit, mem_indices, len(indices))
+		}
 
 		RGFW.window_swapBuffers_OpenGL(win)
 	}
@@ -115,7 +122,7 @@ window_init_RGFW :: proc() -> (win: ^RGFW.window) {
 	win = RGFW.createWindow("LearnOpenGL", 0, 0, 800, 600, {.Center, .OpenGL})
 	ensure(win != nil)
 
-    RGFW.window_setExitKey(win, .Escape)
+	RGFW.window_setExitKey(win, .Escape)
 	return
 }
 
@@ -124,12 +131,10 @@ window_destroy_RGFW :: proc(win: ^RGFW.window) {
 	defer RGFW.window_close(win)
 }
 
-/* TODO */
 window_getProcessAddress_OpenGL :: proc (name: cstring) -> rawptr {
 	return RGFW.getProcAddress_OpenGL(name)
 }
 
-//window_makeCurrentWindow_OpenGL :: proc (win: rawptr) {
-//	win := cast(^rui.Window)win
-//	RGFW.window_makeCurrentWindow_OpenGL(cast(^WindowBackend_RGFW)win.data)
-//}
+window_makeCurrentWindow_OpenGL :: proc (win: rawptr) {
+	RGFW.window_makeCurrentWindow_OpenGL(cast(^RGFW.window)win)
+}

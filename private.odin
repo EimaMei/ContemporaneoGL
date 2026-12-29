@@ -1,162 +1,149 @@
 package ContemporaneoGL
 
-
-/* Depth test operation. */
-DepthOperation :: enum i32 {
-	Never,
-	Always,
-
-	Equal,
-	NotEqual,
-
-	Less,
-	Less_Or_Equal,
-
-	Greater,
-	Greater_Or_Equal,
-}
-
-
-DepthFlag :: enum i32 { Read, Write }
-
-DepthFlags :: bit_set[DepthFlag; u32]
-
-/* Depth and stencil state description. */
-DepthStencilDescription :: struct #all_or_none {
-	depth_mode: DepthFlags,
-	depth_test: DepthOperation,
-	depth_bias: f32,
-	depth_bias_slope_factor: f32,
-	depth_bias_clamp: f32,
-
-	stencil_read_mask: u8,
-	stencil_write_mask: u8,
-	stencil_front, stencil_back: Stencil
-}
-
-/* Default values for depth and stencil description. */
-depthStencilDescription_default :: #force_inline proc "contextless" (out: ^DepthStencilDescription) {
-	out^ = {
-		depth_mode = {},
-		depth_test = .Always,
-		depth_bias = 0,
-		depth_bias_slope_factor = 0,
-		depth_bias_clamp = 0,
-		stencil_read_mask = 0xFF,
-		stencil_write_mask = 0xFF,
-		stencil_front = {},
-		stencil_back = {},
+_allocate_object :: proc($T: typeid, alloc: runtime.Allocator, loc: runtime.Source_Code_Location) -> (res: ^T) {
+	t, err := new(T, alloc)
+	switch err {
+		case .None: {}
+		case .Out_Of_Memory: error(.OutOfMemory, loc); return
+		case .Invalid_Pointer, .Invalid_Argument: error(.InvalidArgument, loc); return
+		case .Mode_Not_Implemented: error(.Unsupported, loc); return
 	}
-	stencil_default(&out.stencil_front)
-	stencil_default(&out.stencil_back)
+
+	res = t
+	return
 }
 
-Stencil :: struct #all_or_none {
-	test: DepthOperation,
-	fail_operation: StencilOperation,
-	pass_operation: StencilOperation,
-	depth_fail_operation: StencilOperation,
-	reference: u8
+_ensure_features :: #force_inline proc($features: OpenGL_Features, loc: runtime.Source_Code_Location) -> (is_ok: bool) {
+	for feature in features {
+		if !context_hasFeature(feature) {
+			error(.Unsupported, loc, feature)
+			return
+		}
+	}
+
+	is_ok = true
+	return
 }
 
-StencilOperation :: enum i32 {
-	Keep,
-	Zero,
-	Replace,
-	Invert,
+_validate_swapchain :: proc(loc: runtime.Source_Code_Location, check_pipeline := false) {
+	if !context_isEnabled(.Debug_PedanticValidation) { return }
+	value: i32
 
-	Increment,
-	IncrementWrap,
-	Decrement,
-	DecrementWrap
-}
+	s := ctx.current_swapchain
+	ensure(
+		s != nil,
+		"A swapchain has not been set. Please call 'swapchainSet' or, if you haven't already, create a swapchain _right after_ " +
+		"creating the context.", loc
+	)
+	
+	gl.GetIntegerv(gl.VERTEX_ARRAY_BINDING, &value)
+	ensure(
+		s.dummy_vao == cast(u32)value,
+		"For whatever bizarre reason, the VAO bound to the current OpenGL context is not the same as the CGL swapchain's. " +
+		"Might be a library bug.", loc
+	)
 
-/* Default values for stencil description. */
-stencil_default :: #force_inline proc "contextless" (out: ^Stencil) {
-	out^ = {
-		test = .Always,
-		fail_operation = .Keep,
-		pass_operation = .Keep,
-		depth_fail_operation = .Keep,
-		reference = 0
+	gl.GetIntegerv(gl.ELEMENT_ARRAY_BUFFER_BINDING, &value)
+	ensure(
+		s.current_buffer[.Index] == cast(u32)value,
+		"For whatever bizarre reason, the IBO bound to the current OpenGL context is not the same as the CGL swapchain's. " +
+		"Might be a library bug.", loc
+	)
+
+	gl.GetIntegerv(gl.DRAW_INDIRECT_BUFFER_BINDING, &value)
+	ensure(
+		s.current_buffer[.DrawIndirectCommand] == cast(u32)value,
+		"For whatever bizarre reason, the DIC bound to the current OpenGL context is not the same as the CGL swapchain's. " +
+		"Might be a library bug.", loc
+	)
+
+	if check_pipeline {
+		ensure(s.current_pipeline != nil, "A pipeline has not been set. Please call 'setPipeline'.", loc)
+		_validate_pipeline(loc, s.current_pipeline)
 	}
 }
 
+_validate_buffer :: proc(loc: runtime.Source_Code_Location, mem: Memory, count, type_size, stride: int) {
+	if !context_isEnabled(.Debug_PedanticValidation) { return }
+	value: i64
 
-BlendOperation :: enum i32 {
-	Add,
-	Subtract,
-	ReverseSubtract,
-	Min,
-	Max
+	stride := stride
+	if stride == 0 { stride = type_size }
+
+	ensure(
+		gl.IsBuffer(mem.id),
+		"Provided memory is not a valid buffer. Either the buffer is genuinely invalid or, if multiple windows are used," +
+		" shared OpenGL context functionality is not being utilized.", loc
+	)
+	ensure(mem.offset % stride == 0, "Invalid alignment. Most likely the offset is bad.", loc = loc)
+
+	gl.GetNamedBufferParameteri64v(mem.id, gl.BUFFER_SIZE, &value)
+	ensure(
+		value == cast(i64)mem.size,
+		"For whatever bizarre reason, the memory's size from the OpenGL context differs from CGL's. " +
+		"Might be a library bug.", loc
+	)
+
+	ensure(count > 0, "Index count is zero or negative.", loc)
+	ensure(type_size * count <= mem.size, "Index count times the type size is larger than the size of the IBO.", loc)
+
+
 }
 
-BlendFactor :: enum i32 {
-	Zero,
-	One,
+_validate_pipeline :: proc(loc: runtime.Source_Code_Location, p: ^Pipeline) {
+	if !context_isEnabled(.Debug_PedanticValidation) { return }
+	value: i32
 
-	SrcColor,
-	SrcAlpha,
-	OneMinusSrcColor,
-	OneMinusSrcAlpha,
+	ensure(p != nil, "Pipeline cannot be nil.", loc)
 
-	DstColor,
-	DstAlpha,
-	OneMinusDstColor,
-	OneMinusDstAlpha,
+	gl.GetIntegerv(gl.CURRENT_PROGRAM, &value)
+	ensure(
+		p.program == cast(u32)value,
+		"For whatever bizarre reason, the program bound to the current OpenGL context is not the same as the CGL swapchain's. " +
+		"Might be a library bug.", loc
+	)
 
-	ConstantColor,
-	ConstantAlpha,
-	OneMinusConsantColor,
-	OneMinusConsantAlpha,
-
-	Src1Color,
-	OneMinusSrc1Color,
-	Src1Alpha,
-	OneMinusSrc1Alpha,
-
-	SrcAlphaSaturate,
+	ensure(
+		gl.IsProgram(p.program),
+		"Provided pipeline has invalid OpenGL program. Might be a library bug?", loc
+	)
 }
 
-ColorComponent :: enum i32 {
-	Red,
-	Green,
-	Blue,
-	Alpha
-}
+_draw_debug :: proc(index_type: IndexType, ibo: Memory, index_count: int, loc: runtime.Source_Code_Location) {
+	if !context_isEnabled(.Debug_PedanticValidation) { return }
+	value: i32
 
-ColorComponents :: bit_set[ColorComponent; u32]
+	s := ctx.current_swapchain
+	_validate_swapchain(loc, true)
 
-ColorComponents_All :: ColorComponents{.Red, .Green, .Blue, .Alpha}
+	type_size: int
+	switch index_type {
+	case .Unsigned_8bit:  type_size = 1
+	case .Unsigned_16bit: type_size = 2
+	case .Unsigned_32bit: type_size = 4
+	}
 
-BlendDescription :: struct #all_or_none {
-	color_operation: BlendOperation,
-	color_factor_src: BlendFactor,
-	color_factor_dst: BlendFactor,
+	_validate_buffer(loc, ibo, index_count, type_size, 0)
 
-	alpha_operation: BlendOperation,
-	alpha_factor_src: BlendFactor,
-	alpha_factor_dst: BlendFactor,
+	values: [2]i32
+	props := [?]u32{gl.BUFFER_BINDING, gl.REFERENCED_BY_VERTEX_SHADER}
 
-	color_write_mask: ColorComponents
-}
+	for name, i in s.current_pipeline.resource_bindings {
+		gl.GetProgramResourceiv(s.current_pipeline.program, gl.SHADER_STORAGE_BLOCK, cast(u32)i, 2, &props[0], 2, nil, &values[0])
 
-BlendDescription_default :: #force_inline proc "contextless" (out: ^BlendDescription) {
-	out^ = {
-		color_operation = .Add,
-		color_factor_src = .One,
-		color_factor_dst = .Zero,
+		if values[0] == 0 {
+			bound_buffer: i32 = 0
+			gl.GetIntegeri_v(gl.SHADER_STORAGE_BUFFER_BINDING, 0, &bound_buffer)
 
-		alpha_operation = .Add,
-		alpha_factor_src = .One,
-		alpha_factor_dst = .Zero,
-
-		color_write_mask =  ColorComponents_All
+			ensure(
+				bound_buffer != 0,
+				"Resource binding 0 exists in the vertex shader, yet has not been set. Very suspicious, did you forget to call 'bindMemory' " +
+				"before the draw call?", loc
+			)
+			break
+		}
 	}
 }
-
-
-import gl "vendor:OpenGL"
 
 LUT_DEPTH_OPERATION_TO_OPENGL := [DepthOperation]u32{
 	.Never            = gl.NEVER,
@@ -178,12 +165,6 @@ LUT_STENCIL_OPERATION_TO_OPENGL := [StencilOperation]u32{
 	.IncrementWrap = gl.INCR_WRAP,
 	.Decrement     = gl.DECR,
 	.DecrementWrap = gl.DECR_WRAP
-}
-
-LUT_BUFFER_TYPE_TO_OPENGL := [BufferType]u32{
-	.ShaderStorage       = gl.SHADER_STORAGE_BUFFER,
-	.Index               = gl.ELEMENT_ARRAY_BUFFER,
-	.DrawIndirectCommand = gl.DRAW_INDIRECT_BUFFER
 }
 
 LUT_BLEND_TO_OPENGL := [BlendOperation]u32{
@@ -344,3 +325,7 @@ LUT_INDICES_TO_OPENGL := [IndexType]u32{
 	.Unsigned_16bit = gl.UNSIGNED_SHORT,
 	.Unsigned_32bit = gl.UNSIGNED_INT,
 }
+
+
+import "base:runtime"
+import gl "vendor:OpenGL"

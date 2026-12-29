@@ -9,6 +9,9 @@ Pipeline :: struct {
 	program: u32,
 	/* Topology used for draw commands which use this pipeline. */
 	topology: Topology,
+
+	/* TODO */
+	resource_bindings: map[string]i32,
 }
 
 /* Interpretation scheme that determines how a stream of vertices is represented when being rendered. */
@@ -48,7 +51,7 @@ Rasterizer_Description_default :: #force_inline proc "contextless" (out: ^Raster
 		cull = .None,
 		alpha_to_coverage = false,
 		sample_count = 1,
-		depth_stencil_format = .None 
+		depth_stencil_format = .None
 	}
 }
 
@@ -68,16 +71,11 @@ createPipeline :: proc(vertex_shader_glsl, pixel_shader_glsl: string,
                        desc: Rasterizer_Description,
                        alloc := context.allocator,
                        loc := #caller_location) -> (p: ^Pipeline) {
-	err: runtime.Allocator_Error
-	p, err = new(Pipeline, alloc)
-	switch err {
-		case .None: {}
-		case .Out_Of_Memory: error(.OutOfMemory, loc); return
-		case .Invalid_Pointer, .Invalid_Argument: error(.InvalidArgument, loc); return
-		case .Mode_Not_Implemented: error(.Unsupported, loc); return
-	}
+	_validate_swapchain(loc)
+	p = _allocate_object(Pipeline, alloc, loc)
+	if p == nil { return }
 	p.alloc = alloc
-   
+
 	shaders := []string{vertex_shader_glsl, pixel_shader_glsl}
 
 	for &shader in shaders {
@@ -103,6 +101,33 @@ createPipeline :: proc(vertex_shader_glsl, pixel_shader_glsl: string,
 	if !is_ok {
 		error(.PipelineCreation_FailedProgram, loc = loc)
 		return
+	}
+
+
+	num_resources: i32
+	gl.GetProgramInterfaceiv(p.program, gl.SHADER_STORAGE_BLOCK, gl.ACTIVE_RESOURCES, &num_resources)
+
+	if num_resources > 0 {
+		p.resource_bindings = make(map[string]i32, p.alloc)
+		reserve(&p.resource_bindings, num_resources)
+
+		if p.resource_bindings == nil { destroyPipeline(p); return nil }
+
+		for i in 0..<cast(u32)num_resources {
+			property: u32 = gl.NAME_LENGTH
+
+			length: i32
+			gl.GetProgramResourceiv(p.program, gl.SHADER_STORAGE_BLOCK, i, 1, &property, 1, nil, &length)
+
+			ptr, _ := runtime.mem_alloc_non_zeroed(cast(int)length - 1, allocator = p.alloc, loc = loc)
+			gl.GetProgramResourceName(p.program, gl.SHADER_STORAGE_BLOCK, i, length, nil, raw_data(ptr))
+
+			binding: i32
+			property = gl.BUFFER_BINDING
+			gl.GetProgramResourceiv(p.program, gl.SHADER_STORAGE_BLOCK, i, 1, &property, 1, nil, &binding)
+
+			p.resource_bindings[cast(string)ptr[:length - 1]] = binding
+		}
 	}
 
 	p.topology = desc.topology
@@ -194,9 +219,26 @@ createPipeline :: proc(vertex_shader_glsl, pixel_shader_glsl: string,
 	return
 }
 
-destroyPipeline :: proc(p: ^Pipeline) {
+destroyPipeline :: proc(p: ^Pipeline, loc := #caller_location) {
+	assert(p != nil, loc = loc)
 	defer runtime.free(p, p.alloc)
 	defer gl.DeleteProgram(p.program)
+	defer if p.resource_bindings != nil {
+		defer delete(p.resource_bindings)
+		defer for name in p.resource_bindings {
+			runtime.free(raw_data(name), p.alloc, loc)
+		}
+	}
+}
+
+/* Binds a pipeline to the current swapchain. */
+setPipeline :: proc(p: ^Pipeline, loc := #caller_location) {
+	_validate_swapchain(loc)
+
+	if ctx.current_swapchain.current_pipeline != p {
+		ctx.current_swapchain.current_pipeline = p
+		gl.UseProgram(p.program)
+	}
 }
 
 

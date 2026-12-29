@@ -35,8 +35,9 @@ Memory :: struct {
 /* GPU malloc. */
 alloc :: proc(size: int, loc := #caller_location) -> (mem: Memory) {
 	if size <= 0 { error(.InvalidArgument, loc); return }
-	if .BufferStorage not_in ctx.features { error(.Unsupported, loc); return }
-	if .DirectStateAccess not_in ctx.features { error(.Unsupported, loc); return }
+	if !_ensure_features({.BufferStorage, .DirectStateAccess}, loc) { return }
+
+	_validate_swapchain(loc)
 
 	mem.size = size
 	mem._blank = -1
@@ -50,13 +51,14 @@ alloc :: proc(size: int, loc := #caller_location) -> (mem: Memory) {
 }
 
 /* GPU memory free. */
-free :: proc(mem: Memory, loc := #caller_location) {
-	if .BufferStorage not_in ctx.features { error(.Unsupported, loc); return }
-	if .DirectStateAccess not_in ctx.features { error(.Unsupported, loc); return }
+free :: proc(mem: Memory, loc := #caller_location) -> bool {
+	_ensure_features({.BufferStorage}, loc) or_return
 
 	id := mem.id
 	gl.UnmapNamedBuffer(id)
 	gl.DeleteBuffers(1, &id)
+
+	return true
 }
 
 /* CPU to GPU memory copy. */

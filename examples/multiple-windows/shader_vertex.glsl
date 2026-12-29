@@ -1,0 +1,18 @@
+struct Vertex {
+	vec3 pos;
+	vec4 color;
+};
+
+layout(std430, binding = 0) readonly buffer Vertices {
+	Vertex vertices[];
+};
+
+out VS_OUT {
+	vec4 Color;
+};
+
+void main() {
+	Vertex vertex = vertices[gl_VertexID]; 
+	gl_Position = vec4(vertex.pos.xyz, 1.0);
+	Color = vertex.color;
+}
