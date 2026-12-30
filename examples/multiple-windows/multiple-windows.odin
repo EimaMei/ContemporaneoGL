@@ -15,36 +15,29 @@ main :: proc() {
 	window1 := window_init_RGFW("Window 1", 500, 500)
 	defer RGFW.window_close(window1)
 
+	/* TODO | mention the error if this is commented out. */
 	hints.share = RGFW.window_getContext_OpenGL(window1)
 
 	window2 := window_init_RGFW("Window 2", 200, 200)
 	defer RGFW.window_close(window2)
 
-	desc := gpu.Context_Description{
-		get_proc_address = window_getProcessAddress_OpenGL,
-		make_current_window = window_makeCurrentWindow_OpenGL,
-
-		flags = gpu.Context_FlagsDebug,
-		logger = context.logger,
-
-		opengl_features_to_exclude = {},
-	}
-
+	desc: gpu.Context_Description
+	gpu.Context_Description_default(&desc, RGFW.OpenGL_ContextProcedure)
 	gpu.createContext(desc)
 
 	desc_swapchain: gpu.Swapchain_Description
-	desc_swapchain.window = window1
+	gpu.Swapchain_Description_default(&desc_swapchain, window1)
 
 	s1 := gpu.createSwapchain(desc_swapchain)
 	defer gpu.destroySwapchain(s1)
-	
-	desc_swapchain.window = window2
+
+	gpu.Swapchain_Description_default(&desc_swapchain, window2)
+
 	s2 := gpu.createSwapchain(desc_swapchain)
 	defer gpu.destroySwapchain(s2)
 
 	pipeline_desc: gpu.Rasterizer_Description
-	gpu.Rasterizer_Description_default(&pipeline_desc)
-	pipeline_desc.sample_count = 4
+	gpu.Rasterizer_Description_default(&pipeline_desc, sample_count = 4)
 
 	pipeline := gpu.createPipeline(#load("shader_vertex.glsl"), #load("shader_pixel.glsl"), pipeline_desc)
 	defer gpu.destroyPipeline(pipeline)
@@ -72,8 +65,9 @@ main :: proc() {
 	gpu.copy(mem_vertices, raw_data(vertices), len(vertices) * size_of(vertices[0]))
 	gpu.copy(mem_indices, raw_data(indices), len(indices) * size_of(indices[0]))
 
-	cmd: gpu.CommandContext
-	gpu.CommandBuffer_init(&cmd)
+	/* We call 'mem_setResourceBinding' once before runtime as it removes the need to fetch the resource binding (which is
+	 * always 0) each time we bind the memory. */
+	gpu.mem_setResourceBinding(&mem_vertices, pipeline, "Vertices")
 
 	swap_i: int
 	swapchains := [?]^gpu.Swapchain{s1, s2}
@@ -82,35 +76,31 @@ main :: proc() {
 		RGFW.pollEvents()
 
 		desc_render_target: gpu.RenderTarget_Description
-		gpu.RenderTarget_Description_defaultColor(&desc_render_target, 1)
-		desc_render_target.load_operation = .Clear
+		gpu.RenderTarget_Description_defaultColor(&desc_render_target)
 
 		desc_render_pass: gpu.RenderPass_Description
-		gpu.RenderPass_Description_default(&desc_render_pass)
-		desc_render_pass.target_color = {desc_render_target}
+		gpu.RenderPass_Description_default(&desc_render_pass, target_color = {desc_render_target})
 
 		RGFW.window_getSize(
-			window1 if swap_i == 0 else window2,
-			&desc_render_pass.viewport.z, &desc_render_pass.viewport.w,
+			window1 if swap_i == 0 else window2, &desc_render_pass.viewport.z, &desc_render_pass.viewport.w,
 		)
 
 		gpu.swapchainSet(swapchains[swap_i])
 		defer {
+			gpu.swapchainPresent()
 			swap_i += 1
 			swap_i %= len(swapchains)
 		}
 
-		gpu.beginRenderPass(&cmd, desc_render_pass); {
-			defer gpu.endRenderPass(&cmd)
+		gpu.beginRenderPass(desc_render_pass); {
+			defer gpu.endRenderPass()
 
 			gpu.setPipeline(pipeline)
 			/* TODO */
-			gpu.bindMemory(mem_vertices, pipeline, "Vertices")
+			gpu.bindMemory(mem_vertices)
 
 			gpu.drawIndexed(.Unsigned_8bit, mem_indices, len(indices))
 		}
-
-		RGFW.window_swapBuffers_OpenGL(window1 if swap_i == 0 else window2)
 	}
 }
 
@@ -121,13 +111,4 @@ window_init_RGFW :: proc(title: cstring, width, height: i32) -> (win: ^RGFW.wind
 
 	RGFW.window_setExitKey(win, .Escape)
 	return
-}
-
-
-window_getProcessAddress_OpenGL :: proc(name: cstring) -> rawptr {
-	return RGFW.getProcAddress_OpenGL(name)
-}
-
-window_makeCurrentWindow_OpenGL :: proc(win: rawptr) {
-	RGFW.window_makeCurrentContext_OpenGL(cast(^RGFW.window)win)
 }

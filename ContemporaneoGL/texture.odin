@@ -18,7 +18,7 @@ TextureDescription :: struct #all_or_none {
 	mipmap_mode: MipmapMode
 }
 
-TextureDescription_default :: #force_inline proc "contextless" (out: ^TextureDescription) {
+TextureDescription_default :: #force_inline proc (out: ^TextureDescription) {
 	out^ = {
 		type = .Texture2D,
 		dimensions = {},
@@ -111,7 +111,7 @@ TextureViewDescription :: struct {
 	layer_count: i32,
 }
 
-TextureViewDescription_default :: #force_inline proc "contextless" (out: ^TextureViewDescription) {
+TextureViewDescription_default :: #force_inline proc (out: ^TextureViewDescription) {
 	out.format = .None
 	out.base_mip = 0
 	out.mip_count = -1

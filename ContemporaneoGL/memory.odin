@@ -70,8 +70,17 @@ copy :: proc(dst: Memory, src: rawptr, size: int, loc := #caller_location) {
 }
 
 /* Returns the raw pointer representation of the GPU memory. */
-mem_getPointer :: #force_inline proc "contextless" (mem: Memory) -> rawptr {
+mem_getPointer :: #force_inline proc (mem: Memory) -> rawptr {
 	return rawptr(cast(uintptr)mem.mem_start + cast(uintptr)mem.offset)
+}
+
+/* TODO */
+mem_setResourceBinding :: proc(mem: ^Memory, p: ^Pipeline, name: string, loc := #caller_location) -> bool {
+	i := pipeline_findResourceBinding(p, name, loc)
+	if i == -1 { return false }
+
+	mem.shader_storage.index = i
+	return true
 }
 
 import "base:intrinsics"

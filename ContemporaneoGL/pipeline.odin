@@ -45,13 +45,19 @@ Rasterizer_Description :: struct #all_or_none {
 	depth_stencil_format: TextureFormat,
 }
 
-Rasterizer_Description_default :: #force_inline proc "contextless" (out: ^Rasterizer_Description) {
+Rasterizer_Description_default :: #force_inline proc (out: ^Rasterizer_Description,
+                                                      topology := Topology.Triangle_List,
+                                                      cull := Cull.None,
+                                                      alpha_to_coverage := false,
+                                                      sample_count: i32 = 1,
+                                                      depth_stencil_format := TextureFormat.None
+													) {
 	out^ = {
-		topology = .Triangle_List,
-		cull = .None,
-		alpha_to_coverage = false,
-		sample_count = 1,
-		depth_stencil_format = .None
+		topology = topology,
+		cull = cull,
+		alpha_to_coverage = alpha_to_coverage,
+		sample_count = sample_count,
+		depth_stencil_format = depth_stencil_format
 	}
 }
 
@@ -241,6 +247,14 @@ setPipeline :: proc(p: ^Pipeline, loc := #caller_location) {
 	}
 }
 
+/* Returns the index to a resource binding depending on the layout name. If not found, returns -1.  */
+pipeline_findResourceBinding :: proc(p: ^Pipeline, name: string, loc := #caller_location) -> i32 {
+	assert(p != nil, loc = loc)
+	if p.resource_bindings == nil { return -1 }
+
+	binding, is_ok := p.resource_bindings[name]
+	return binding if is_ok else -1
+}
 
 import "base:runtime"
 import gl "vendor:OpenGL"

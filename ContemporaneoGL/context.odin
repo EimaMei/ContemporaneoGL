@@ -35,10 +35,8 @@ ctx: struct {
 /* User-specified options that describe 1) how the context should be created and 2) how certain behavior as well as features
  * should be handled. */
 Context_Description :: struct #all_or_none {
-	/* See type documentation. Used internally for loading neccesary OpenGL procedures. Mandatory. */
-	get_proc_address: Proc_GetProcAddress,
-	/* See type documentation. Used for drawing on multiple windows. Mandatory. */
-	make_current_window: Proc_MakeCurrentContext,
+	/* See type documentation. */
+	opengl_context_proc: OpenGL_ContextProcedure,
 
 	/* See type documentation. Can be nil. */
 	flags: Context_Flags,
@@ -49,17 +47,19 @@ Context_Description :: struct #all_or_none {
 	opengl_features_to_exclude: OpenGL_Features
 }
 
-/* Fills out the 'Context_Description' structure with defaults except for the members that cannot be empty. */
 Context_Description_default :: #force_inline proc(desc: ^Context_Description,
-                                                  get_proc_address: Proc_GetProcAddress) {
+                                                  context_proc: OpenGL_ContextProcedure,
+                                                  flags := Context_FlagsDebug,
+                                                  logger := context.logger,
+                                                  opengl_features_to_exclude := OpenGL_Features{}
+                                                  ) {
 	desc^ = {
-		get_proc_address = get_proc_address,
-		make_current_window = nil,
+		opengl_context_proc = context_proc,
 
-		flags = {},
-		logger = {},
+		flags = flags,
+		logger = logger,
 
-		opengl_features_to_exclude = {}
+		opengl_features_to_exclude = opengl_features_to_exclude
 	}
 }
 
@@ -108,13 +108,12 @@ OpenGL_Feature :: enum {
 
 /* Creates the CGL context. Has to only be called once. */
 createContext :: proc(desc: Context_Description, loc := #caller_location) {
-	assert(desc.get_proc_address != nil, "You must provide a GetProcAddress in order to load OpenGL procedures.", loc = loc)
-	assert(desc.make_current_window != nil, "You must provide a 'make_current_window' in order to enable rendering on a specific window.", loc = loc)
+	assert(desc.opengl_context_proc != nil, "You must provide an OpenGL context procedure in order for the library to function.", loc)
 	ctx.desc = desc
 
 	{
 		set_proc_address :: proc(p: rawptr, name: cstring) {
-			(cast(^rawptr)p)^ = ctx.get_proc_address(name)
+			(cast(^rawptr)p)^ = ctx.opengl_context_proc(.GetProcessAddress, {name = name}).procedure
 		}
 		gl.load_1_0(set_proc_address)
 
@@ -243,11 +242,11 @@ createContext :: proc(desc: Context_Description, loc := #caller_location) {
 	setBlendState(blend)
 }
 
-context_hasFeature :: #force_inline proc "contextless" (feature: OpenGL_Feature) -> bool {
+context_hasFeature :: #force_inline proc (feature: OpenGL_Feature) -> bool {
 	return feature in ctx.features
 }
 
-context_isEnabled :: #force_inline proc "contextless" (flag: Context_Flag) -> bool {
+context_isEnabled :: #force_inline proc (flag: Context_Flag) -> bool {
 	return flag in ctx.flags
 }
 
@@ -274,6 +273,9 @@ Error :: enum i32 {
 	InvalidArgument,
 	/* Out of memory. */
 	OutOfMemory,
+
+	/* TODO */
+	SwapchainCreation_WrongBufferCount,
 
 	/* Pipeline creation failed due to shader compilation errors. */
 	PipelineCreation_FailedProgram,
@@ -325,6 +327,45 @@ error :: log
 
 /* Emits a warning. */
 warning :: log
+
+
+/* TODO */
+OpenGL_ContextProcedure :: #type proc(cmd: OpenGL_ContextProcedure_Command, value: ..OpenGL_ContextProcedure_Value) -> (res: OpenGL_ContextProcedure_Value)
+
+/* TODO */
+OpenGL_ContextProcedure_Command :: enum {
+	/*
+		GetProcessAddress :: proc(name: cstring) -> rawptr
+
+		(Mandatory) Returns the address of an OpenGL procedure. Takes a C-string, returns nil if the procedure isn't supported.
+	*/
+	GetProcessAddress,
+	/*
+		MakeCurrentWindow :: proc(win: rawptr)
+
+		(Mandatory) Changes the current OpenGL context to that of the window's. If 'win' is nil, current OpenGL context
+		is set to nil too.
+	*/
+	MakeCurrentWindow,
+	/* TODO | debug */
+	GetCurrentContext,
+
+	/* TODO */
+	window_swapInterval,
+	/* TODO */
+	window_swapBuffers,
+	/* TODO | debug */
+	window_getContext,
+}
+
+/* TODO */
+OpenGL_ContextProcedure_Value :: struct #raw_union {
+	name: cstring,
+	window: rawptr,
+	ctx: rawptr,
+	procedure: rawptr,
+	swap_interval: i32,
+}
 
 
 import "base:runtime"

@@ -1,19 +1,6 @@
 package ContemporaneoGL
 
 
-/* TODO: rework this, possibly remove it.
- * Tracks the current state and execution context of rendering commands. */
-CommandContext :: struct {
-	/* Current framebuffer. */
-	fbo_id: u32,
-
-	/* Number of framebuffer attachments pending invalidation. */
-	render_pass_invalidate_count: i32,
-	/* Attachment enums to invalidate at the end of the current render pass. */
-	render_pass_invalidate: [32]u32,
-}
-
-
 RenderPass_Description :: struct #all_or_none {
 	target_color: []RenderTarget_Description,
 	target_depth: RenderTarget_Description,
@@ -22,9 +9,10 @@ RenderPass_Description :: struct #all_or_none {
 	using viewport_desc: Viewport_Description
 }
 
-RenderPass_Description_default :: #force_inline proc "contextless" (out: ^RenderPass_Description) {
+RenderPass_Description_default :: #force_inline proc (out: ^RenderPass_Description,
+                                                      target_color: []RenderTarget_Description = {}) {
 	out^ = {
-		target_color = {},
+		target_color = target_color,
 		target_depth = {},
 		target_stencil = {},
 
@@ -48,12 +36,16 @@ RenderTarget_Description :: struct #all_or_none {
 	layer: i32,
 }
 
-RenderTarget_Description_defaultColor :: #force_inline proc "contextless" (out: ^RenderTarget_Description, color: [4]f32) {
+RenderTarget_Description_defaultColor :: #force_inline proc (out: ^RenderTarget_Description,
+                                                             load_operation := LoadOperation.Clear,
+                                                             store_operation := StoreOperation.Store,
+                                                             color: [4]f32 = 1
+                                                             ) {
 	out^ = {
 		framebuffer = {},
 
-		load_operation = .Clear,
-		store_operation = .Store,
+		load_operation = load_operation,
+		store_operation = store_operation,
 
 		clear_value = {color = color},
 
@@ -62,7 +54,7 @@ RenderTarget_Description_defaultColor :: #force_inline proc "contextless" (out: 
 	}
 }
 
-RenderTarget_Description_defaultDepth :: #force_inline proc "contextless" (out: ^RenderTarget_Description) {
+RenderTarget_Description_defaultDepth :: #force_inline proc (out: ^RenderTarget_Description) {
 	out^ = {
 		framebuffer = {},
 
@@ -76,7 +68,7 @@ RenderTarget_Description_defaultDepth :: #force_inline proc "contextless" (out: 
 	}
 }
 
-RenderTarget_Description_defaultStencil :: #force_inline proc "contextless" (out: ^RenderTarget_Description) {
+RenderTarget_Description_defaultStencil :: #force_inline proc (out: ^RenderTarget_Description) {
 	out^ = {
 		framebuffer = {},
 
@@ -95,7 +87,7 @@ Viewport_Description :: struct #all_or_none {
 	min_depth, max_depth: f32
 }
 
-Viewport_Description_default :: #force_inline proc "contextless" (out: ^Viewport_Description) {
+Viewport_Description_default :: #force_inline proc (out: ^Viewport_Description) {
 	out^ = {
 		viewport = {},
 
@@ -116,7 +108,7 @@ DepthStencil_Description :: struct #all_or_none {
 	stencil_front, stencil_back: Stencil
 }
 
-DepthStencil_Description_default :: #force_inline proc "contextless" (out: ^DepthStencil_Description) {
+DepthStencil_Description_default :: #force_inline proc (out: ^DepthStencil_Description) {
 	out^ = {
 		depth_mode = {},
 		depth_test = .Always,
@@ -144,7 +136,7 @@ Blend_Description :: struct #all_or_none {
 	color_write_mask: ColorComponents
 }
 
-Blend_Description_default :: #force_inline proc "contextless" (out: ^Blend_Description) {
+Blend_Description_default :: #force_inline proc (out: ^Blend_Description) {
 	out^ = {
 		color_operation = .Add,
 		color_factor_src = .One,
@@ -167,7 +159,7 @@ Stencil :: struct #all_or_none {
 	reference: u8
 }
 
-stencil_default :: #force_inline proc "contextless" (out: ^Stencil) {
+stencil_default :: #force_inline proc (out: ^Stencil) {
 	out^ = {
 		test = .Always,
 		fail_operation = .Keep,
@@ -260,13 +252,6 @@ ColorComponents_All :: ColorComponents{.Red, .Green, .Blue, .Alpha}
 
 
 
-
-/* Initializes a command context. */
-CommandBuffer_init :: #force_inline proc "contextless" (out: ^CommandContext) {
-	out.fbo_id = 0
-	out.render_pass_invalidate_count = 0
-}
-
 /* TODO */
 setViewport :: proc(desc: Viewport_Description) {
 	gl.Viewport(**desc.viewport)
@@ -331,28 +316,18 @@ setDepthStencilState :: proc(desc: DepthStencil_Description, loc := #caller_loca
 	gl.Enable(gl.STENCIL_TEST)
 
 	gl.StencilFuncSeparate(
-		gl.FRONT,
-		LUT_DEPTH_OPERATION_TO_OPENGL[desc.stencil_front.test],
-		cast(i32)desc.stencil_front.reference,
-		cast(u32)desc.stencil_read_mask
+		gl.FRONT, LUT_DEPTH_OPERATION_TO_OPENGL[desc.stencil_front.test],
+		cast(i32)desc.stencil_front.reference, cast(u32)desc.stencil_read_mask
 	)
 
 	gl.StencilFuncSeparate(
 		gl.BACK,
 		LUT_DEPTH_OPERATION_TO_OPENGL[desc.stencil_back.test],
-		cast(i32)desc.stencil_back.reference,
-		cast(u32)desc.stencil_read_mask
+		cast(i32)desc.stencil_back.reference, cast(u32)desc.stencil_read_mask
 	)
 
-	gl.StencilMaskSeparate(
-		gl.FRONT,
-		cast(u32)desc.stencil_write_mask
-	)
-
-	gl.StencilMaskSeparate(
-		gl.BACK,
-		cast(u32)desc.stencil_write_mask
-	)
+	gl.StencilMaskSeparate(gl.FRONT, cast(u32)desc.stencil_write_mask)
+	gl.StencilMaskSeparate(gl.BACK, cast(u32)desc.stencil_write_mask)
 
 	gl.StencilOpSeparate(
 		gl.FRONT,
@@ -385,10 +360,7 @@ setBlendState :: proc(desc: Blend_Description) {
 	}
 	gl.Enable(gl.BLEND)
 
-	gl.BlendEquationSeparate(
-		LUT_BLEND_TO_OPENGL[desc.color_operation],
-		LUT_BLEND_TO_OPENGL[desc.alpha_operation]
-	)
+	gl.BlendEquationSeparate(LUT_BLEND_TO_OPENGL[desc.color_operation], LUT_BLEND_TO_OPENGL[desc.alpha_operation])
 
 	gl.BlendFuncSeparate(
 		LUT_BLEND_FACTOR_TO_OPENGL[desc.color_factor_src],
@@ -406,30 +378,21 @@ setBlendState :: proc(desc: Blend_Description) {
 }
 
 /* TODO */
-beginRenderPass :: proc(cmd: ^CommandContext, desc: RenderPass_Description, loc := #caller_location) -> bool {
+beginRenderPass :: proc(desc: RenderPass_Description, loc := #caller_location) -> bool {
 	assert(len(desc.target_color) <= 30)
 	_ensure_features({.DirectStateAccess}, loc) or_return
 	_validate_swapchain(loc)
 
-	cmd.fbo_id = desc.target_color[0].framebuffer.id
-
 	for target, i in desc.target_color {
-		is_window_fbo := (target.framebuffer.id == 0)
-
 		switch target.load_operation {
-		case .Load: {}
+		case .Load, .DontCare: {}
 
 		case .Clear:
 			color := target.clear_value.color
 			gl.ClearNamedFramebufferfv(target.framebuffer.id, gl.COLOR, cast(i32)i, &color[0])
-
-		case .DontCare:
-			cmd.render_pass_invalidate[cmd.render_pass_invalidate_count] = gl.COLOR if
-				is_window_fbo else
-				gl.COLOR_ATTACHMENT0 + cast(u32)i
-			cmd.render_pass_invalidate_count += 1
 		}
 	}
+
 
 	switch desc.target_depth.load_operation {
 	case .Load: {}
@@ -439,12 +402,10 @@ beginRenderPass :: proc(cmd: ^CommandContext, desc: RenderPass_Description, loc 
 		gl.ClearNamedFramebufferfv(desc.target_depth.framebuffer.id, gl.DEPTH, 0, &depth)
 
 	case .DontCare:
-		is_window_fbo := (desc.target_depth.framebuffer.id == 0)
-		cmd.render_pass_invalidate[cmd.render_pass_invalidate_count] = gl.DEPTH if
-			is_window_fbo else
-			gl.DEPTH_ATTACHMENT
-		cmd.render_pass_invalidate_count += 1
+		attachment: u32 = gl.DEPTH if (desc.target_depth.framebuffer.id == 0) else gl.DEPTH_ATTACHMENT
+		gl.InvalidateNamedFramebufferData(desc.target_depth.framebuffer.id, 1, &attachment)
 	}
+
 
 	switch desc.target_stencil.load_operation {
 	case .Load: {}
@@ -454,11 +415,8 @@ beginRenderPass :: proc(cmd: ^CommandContext, desc: RenderPass_Description, loc 
 		gl.ClearNamedFramebufferiv(desc.target_stencil.framebuffer.id, gl.STENCIL, 0, &stencil)
 
 	case .DontCare:
-		is_window_fbo := (desc.target_stencil.framebuffer.id == 0)
-		cmd.render_pass_invalidate[cmd.render_pass_invalidate_count] = gl.STENCIL if
-			is_window_fbo else
-			gl.STENCIL_ATTACHMENT
-		cmd.render_pass_invalidate_count += 1
+		attachment: u32 = gl.STENCIL if (desc.target_stencil.framebuffer.id == 0) else gl.STENCIL_ATTACHMENT
+		gl.InvalidateNamedFramebufferData(desc.target_depth.framebuffer.id, 1, &attachment)
 	}
 
 	setViewport(desc.viewport_desc)
@@ -467,10 +425,14 @@ beginRenderPass :: proc(cmd: ^CommandContext, desc: RenderPass_Description, loc 
 }
 
 /* TODO */
-endRenderPass :: proc(cmd: ^CommandContext, loc := #caller_location) {
-	if cmd.render_pass_invalidate_count > 0 {
-		gl.InvalidateNamedFramebufferData(cmd.fbo_id, cmd.render_pass_invalidate_count, &cmd.render_pass_invalidate[0])
-		cmd.render_pass_invalidate_count = 0
+endRenderPass :: proc(loc := #caller_location) {
+	_validate_swapchain(loc)
+
+	for target, i in ctx.current_swapchain.target_color {
+		if target.load_operation != .DontCare { continue }
+
+		attachment: u32 = gl.COLOR if target.framebuffer.id == 0 else gl.COLOR_ATTACHMENT0 + cast(u32)i
+		gl.InvalidateNamedFramebufferData(target.framebuffer.id, 1, &attachment)
 	}
 }
 

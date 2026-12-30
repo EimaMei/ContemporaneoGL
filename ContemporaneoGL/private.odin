@@ -1,5 +1,33 @@
 package ContemporaneoGL
 
+
+/* Type of OpenGL buffer memory that have to be manually in accordance to the VAO. */
+_BindType :: enum {
+	/* Index buffer (IBO). */
+	Index,
+	/* Draw Indirect Command (DIC). Enables multi-draw as well as indirect rendering. */
+	DrawIndirectCommand,
+}
+
+/* Binds an IBO or a DIC to the current context. */
+_bindBuffer :: proc(mem: Memory, binding: _BindType, loc := #caller_location) {
+	ctx := ctx.current_swapchain
+	if ctx.current_buffer[binding] == mem.id || mem.id == 0 {
+		return
+	}
+	ctx.current_buffer[binding] = mem.id
+
+	if binding == .Index {
+		gl.VertexArrayElementBuffer(ctx.dummy_vao, mem.id)
+	}
+	else {
+		gl.BindBuffer(gl.DRAW_INDIRECT_BUFFER, mem.id)
+	}
+
+	return
+}
+
+
 _allocate_object :: proc($T: typeid, alloc: runtime.Allocator, loc: runtime.Source_Code_Location) -> (res: ^T) {
 	t, err := new(T, alloc)
 	switch err {
@@ -35,6 +63,19 @@ _validate_swapchain :: proc(loc: runtime.Source_Code_Location, check_pipeline :=
 		"A swapchain has not been set. Please call 'swapchainSet' or, if you haven't already, create a swapchain _right after_ " +
 		"creating the context.", loc
 	)
+
+	ensure(s.window != nil, "A swapchain must have a preassigned window.", loc)
+
+	current_ctx := ctx.opengl_context_proc(.GetCurrentContext).ctx
+	if current_ctx != nil {
+		ctx := ctx.opengl_context_proc(.window_getContext, {window = s.window}).ctx
+
+		ensure(
+			ctx == nil || current_ctx == ctx,
+			"For whatever bizarre reason, the currently bound OpenGL context is not the same as the currently bound swapchain's. " +
+			"Might be a library bug.", loc
+		)
+	}
 	
 	gl.GetIntegerv(gl.VERTEX_ARRAY_BINDING, &value)
 	ensure(
@@ -109,7 +150,7 @@ _validate_pipeline :: proc(loc: runtime.Source_Code_Location, p: ^Pipeline) {
 	)
 }
 
-_draw_debug :: proc(index_type: IndexType, ibo: Memory, index_count: int, loc: runtime.Source_Code_Location) {
+_validate_draw :: proc(index_type: IndexType, ibo: Memory, index_count: int, loc: runtime.Source_Code_Location) {
 	if !context_isEnabled(.Debug_PedanticValidation) { return }
 	value: i32
 
@@ -143,6 +184,27 @@ _draw_debug :: proc(index_type: IndexType, ibo: Memory, index_count: int, loc: r
 			break
 		}
 	}
+}
+
+_validate_shared_context :: proc(loc: runtime.Source_Code_Location, new_swapchain: ^Swapchain) {
+	if !context_isEnabled(.Debug_PedanticValidation) { return }
+
+	old_swapchain := ctx.current_swapchain
+	swapchainSet(new_swapchain)
+
+	dummy: u32
+	gl.CreateBuffers(1, &dummy)
+	defer gl.DeleteBuffers(1, &dummy)
+
+	ensure(gl.IsBuffer(dummy), "???", loc = loc)
+	
+	swapchainSet(old_swapchain)
+
+	ensure(
+		gl.IsBuffer(dummy),
+		"Another swapchain has been created, however one of them is bound to a window that doesn't have a shared OpenGL " +
+		"context. Please make sure to create the 2nd window that shares an OpenGL context with the first one.", loc = loc
+	)
 }
 
 LUT_DEPTH_OPERATION_TO_OPENGL := [DepthOperation]u32{

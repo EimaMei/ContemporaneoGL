@@ -11,9 +11,8 @@ main :: proc() {
 
 	/* Describe how CGL context shall be made. See the type's documentation for further information. */
 	desc := gpu.Context_Description{
-		// These two procedures are mandatory to run CGL.
-		get_proc_address = window_getProcessAddress_OpenGL,
-		make_current_window = window_makeCurrentWindow_OpenGL,
+		// TODO
+		opengl_context_proc = RGFW.OpenGL_ContextProcedure,
 
 		// If you want full debug capabilities, you can use 'gpu.Context_FlagsDebug'. Note that it might affect performance.
 		flags = {},
@@ -29,7 +28,7 @@ main :: proc() {
 
 	/* TODO */
 	desc_swapchain: gpu.Swapchain_Description
-	desc_swapchain.window = win
+	gpu.Swapchain_Description_default(&desc_swapchain, win)
 
 	swapchain := gpu.createSwapchain(desc_swapchain)
 	defer gpu.destroySwapchain(swapchain)
@@ -64,47 +63,48 @@ main :: proc() {
 	gpu.copy(mem_vertices, raw_data(vertices), len(vertices) * size_of(vertices[0]))
 	gpu.copy(mem_indices, raw_data(indices), len(indices) * size_of(indices[0]))
 
-	/* For regular memory that isn't IBO or DIC, you have to bind it to a specific 'resource binding' because OpenGL.
-	 * Provided below are 3 ways of doing that exactly: the first two rely on the 'layout name', whereas the last one
-	 * is-as low-level as you can get since you have to manually provide the binding slot. For ease of use, the 1st method
-	 * is most recommended, though be aware that resource bindings are mutually shared between however many pipelines
-	 * (OpenGL programs) there are. For example, if you have multiple vertex shaders and you bind 'mem_vertices' to slot 0,
-	 * all shaders will use 'mem_vertices' irrespective if the layout names are the same or not.
+	/* For GPU memory that isn't IBO or DIC, you have to bind it to a specific 'resource binding' in the shader because of
+	 * OpenGL regulations. You do this by calling one of the 3 'bindMemory' procedures (below are provided examples on
+	 * how to use them). To get a comprehensive understanding on the pros and cons of each version (and why they exist),
+	 * check the individual documentation for 'bindMemory_name/index/nothing'.
 	 */
 	gpu.bindMemory(mem_vertices, pipeline, "Vertices")
-	// OR
-	// gpu._bindShaderStorage(mem_vertices, gpu.getStorageBufferBinding(pipeline, "Vertices"))
-	// OR
-	// gpu._bindShaderStorage(mem_vertices, 0)
+	/* Other ways:
+		1. gpu.bindMemory(mem_vertices, gpu.pipeline_findResourceBinding(pipeline, "Vertices"))
+			* literally same as bindMemory_name
 
-	/* TODO */
-	cmd: gpu.CommandContext
-	gpu.CommandBuffer_init(&cmd)
+		2. gpu.bindMemory(mem_vertices, 0)
+			* '0' because 'layout(std430, binding = 0)'
+
+		3. gpu.mem_setResourceBinding(&mem_vertices, pipeline, "Vertices")
+		   gpu.bindMemory(mem_vertices)
+			* Sets 'mem.shader_storage_index' to '0', then calls gpu.bindMemory_index(mem, mem.shader_storage_index).
+			* This is most useful for memory that retain their resource binding regardless of context (such as, rendering
+			  multiple windows with the same resources).
+	*/
 
 	for !RGFW.window_shouldClose(win) {
 		RGFW.pollEvents()
 
 		/* TODO */
 		desc_render_target: gpu.RenderTarget_Description
-		gpu.RenderTarget_Description_defaultColor(&desc_render_target, {0.2, 0.3, 0.3, 1})
-		desc_render_target.load_operation = .Clear
+		gpu.RenderTarget_Description_defaultColor(&desc_render_target, color = {0.2, 0.3, 0.3, 1})
 
 		/* TODO */
 		desc_render_pass: gpu.RenderPass_Description
-		gpu.RenderPass_Description_default(&desc_render_pass)
-		desc_render_pass.target_color = {desc_render_target}
-
+		gpu.RenderPass_Description_default(&desc_render_pass, target_color = {desc_render_target})
 		RGFW.window_getSize(win, &desc_render_pass.viewport.z, &desc_render_pass.viewport.w)
 
 		/* TODO */
-		gpu.beginRenderPass(&cmd, desc_render_pass); {
-			defer gpu.endRenderPass(&cmd)
+		gpu.beginRenderPass(desc_render_pass); {
+			defer gpu.endRenderPass()
 
 			gpu.setPipeline(pipeline)
 			gpu.drawIndexed(.Unsigned_8bit, mem_indices, len(indices))
 		}
 
-		RGFW.window_swapBuffers_OpenGL(win)
+		/* TODO */
+		gpu.swapchainPresent()
 	}
 }
 
@@ -129,12 +129,4 @@ window_init_RGFW :: proc() -> (win: ^RGFW.window) {
 window_destroy_RGFW :: proc(win: ^RGFW.window) {
 	defer RGFW.deinit()
 	defer RGFW.window_close(win)
-}
-
-window_getProcessAddress_OpenGL :: proc (name: cstring) -> rawptr {
-	return RGFW.getProcAddress_OpenGL(name)
-}
-
-window_makeCurrentWindow_OpenGL :: proc (win: rawptr) {
-	RGFW.window_makeCurrentWindow_OpenGL(cast(^RGFW.window)win)
 }
