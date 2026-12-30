@@ -22,7 +22,7 @@ main :: proc() {
 	defer RGFW.window_close(window2)
 
 	desc: gpu.Context_Description
-	gpu.Context_Description_default(&desc, RGFW.OpenGL_ContextProcedure)
+	gpu.Context_Description_default(&desc, context_proc = RGFW.OpenGL_ContextProcedure)
 	gpu.createContext(desc)
 
 	desc_swapchain: gpu.Swapchain_Description

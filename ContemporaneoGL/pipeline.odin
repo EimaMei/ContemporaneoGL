@@ -82,28 +82,8 @@ createPipeline :: proc(vertex_shader_glsl, pixel_shader_glsl: string,
 	if p == nil { return }
 	p.alloc = alloc
 
-	shaders := []string{vertex_shader_glsl, pixel_shader_glsl}
-
-	for &shader in shaders {
-		copy := shader
-		line, is_ok := strings.split_lines_iterator(&copy)
-
-		if strings.index(line, "#version") != -1 {
-			continue
-		}
-
-		b := strings.builder_make_len_cap(0, 16 + len(shader), context.temp_allocator, loc) or_continue
-		strings.write_string(&b, "#version ")
-		strings.write_byte(&b, '0' + cast(byte)ctx.info.version[0])
-		strings.write_byte(&b, '0' + cast(byte)ctx.info.version[1])
-		strings.write_string(&b, "0\n\n")
-		strings.write_string(&b, shader)
-
-		shader = strings.to_string(b)
-	}
-
 	is_ok: bool
-	p.program, is_ok = gl.load_shaders_source(shaders[0], shaders[1])
+	p.program, is_ok = gl.load_shaders_source(vertex_shader_glsl, pixel_shader_glsl)
 	if !is_ok {
 		error(.PipelineCreation_FailedProgram, loc = loc)
 		return
@@ -258,4 +238,3 @@ pipeline_findResourceBinding :: proc(p: ^Pipeline, name: string, loc := #caller_
 
 import "base:runtime"
 import gl "vendor:OpenGL"
-import "core:strings"
