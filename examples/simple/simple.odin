@@ -1,7 +1,9 @@
 package main
 
 import gpu "../../ContemporaneoGL"
-import RGFW "../RGFW"
+import RGFW "resources:RGFW"
+import helper "resources:helper"
+
 
 main :: proc() {
 	/* CGL is not responsible for the creation and management of windows, nor is it responsible for creating the OpenGL
@@ -12,7 +14,7 @@ main :: proc() {
 	/* Describe how CGL context shall be made. See the type's documentation for further information. */
 	desc := gpu.Context_Description{
 		// TODO
-		opengl_context_proc = RGFW.OpenGL_ContextProcedure,
+		opengl_context_proc = helper.OpenGL_ContextProcedure_RGFW,
 
 		// If you want full debug capabilities, you can use 'gpu.Context_FlagsDebug'. Note that it might affect performance.
 		flags = {},
@@ -117,7 +119,6 @@ window_init_RGFW :: proc() -> (win: ^RGFW.window) {
 	hints := RGFW.getGlobalHints_OpenGL()
 	hints.major = 4
 	hints.minor = 5
-	RGFW.setGlobalHints_OpenGL(hints)
 
 	win = RGFW.createWindow("LearnOpenGL", 0, 0, 800, 600, {.Center, .OpenGL})
 	ensure(win != nil)

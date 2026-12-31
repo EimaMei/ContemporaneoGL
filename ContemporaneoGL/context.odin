@@ -29,6 +29,7 @@ ctx: struct {
 		features: OpenGL_Features,
 		/* Currently bound swapchain.  */
 		current_swapchain: ^Swapchain,
+		initial_viewport: [4]i32,
 	},
 }
 
@@ -103,8 +104,8 @@ OpenGL_Feature :: enum {
 	Semaphores,
 	ShaderInt64,
 	NV_gpu_shader5,
+	Texture_SBC3
 }
-
 
 /* Creates the CGL context. Has to only be called once. */
 createContext :: proc(desc: Context_Description, loc := #caller_location) {
@@ -133,6 +134,8 @@ createContext :: proc(desc: Context_Description, loc := #caller_location) {
 		ctx.info.vendor = cast(string)gl.GetString(gl.VENDOR)
 		ctx.info.gpu = cast(string)gl.GetString(gl.RENDERER)
 
+		gl.GetIntegerv(gl.VIEWPORT, &ctx.initial_viewport[0])
+
 		gl.load_up_to(**ctx.info.version, set_proc_address)
 
 		features: OpenGL_Features
@@ -154,7 +157,8 @@ createContext :: proc(desc: Context_Description, loc := #caller_location) {
 			"GL_EXT_semaphore_fd" = .Semaphores,
 			"GL_ARB_gl_spirv" = .SPIRV,
 			"GL_ARB_gpu_shader_int64" = .ShaderInt64,
-			"NV_gpu_shader5" = .NV_gpu_shader5
+			"NV_gpu_shader5" = .NV_gpu_shader5,
+			"GL_EXT_texture_compression_s3tc" = .Texture_SBC3,
 		}
 
 		extension_count: i32
@@ -287,7 +291,7 @@ Error :: enum i32 {
 	PipelineCreation_WrongDepthStencilFormat,
 
 	/* TODO */
-	UnspecifiedTextureFormat,
+	UnspecifiedTexture_Format,
 	/* An invalid texture was provided in the context of the procedure (be it an invalid texture, a texture ID '0', etc) */
 	InvalidTexture,
 
@@ -304,21 +308,21 @@ Warning :: enum i32 {
 }
 
 /* Emits a log_pkg. */
-log :: proc(info: Log, loc: runtime.Source_Code_Location, additional: any = nil) {
+log :: proc(info: Log, loc: runtime.Source_Code_Location, additional: any = "") {
 	context.logger = ctx.logger
 
 	switch type in info {
 	case Error:
 		if .Debug_PanicOnError not_in ctx.flags {
-			log_pkg.error("Error:", type, additional, location = loc)
+			log_pkg.error("Error:", type, location = loc)
 		}
 		else {
-			log_pkg.panic("Error:", type, additional, location = loc)
+			log_pkg.panic("Error:", type, location = loc)
 		}
 
 
 	case Warning:
-		log_pkg.warn("Warning:", type, additional, location = loc)
+		log_pkg.warn("Warning:", type, location = loc)
 	}
 }
 

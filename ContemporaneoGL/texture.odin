@@ -1,50 +1,107 @@
 package ContemporaneoGL
 
 
-TextureDescriptor :: struct #raw_union {
-	bindless: u64,
-	bindful:  u32,
-}
-
-TextureDescription :: struct #all_or_none {
-	type: TextureType,
+Texture_Description :: struct #all_or_none {
+	/* See type's documentation. */
+	type: Texture_Type,
+	/* Dimensions of the texture. Refer to the documentation of 'Texture_Type' to see what each value corresponds to. */
 	dimensions: [3]i32,
+
+	/* Number of mip maps. */
 	mip_count: i32,
-	layer_count: i32,
+	/* CURRENTLY UNSUPPORTED | TODO */
 	sample_count: i32,
-	format: TextureFormat,
-	usage: TextureUsage,
-	filter_magnification, filter_minification: TextureFilter,
+
+	/* See type's documentation. */
+	format: Texture_Format,
+	/* See type's documentation. */
+	usage: Texture_Usage,
+
+	/* See type's documentation. */
+	filter_magnification, filter_minification: Texture_Filter,
+	/* See type's documentation. */
 	mipmap_mode: MipmapMode
 }
 
-TextureDescription_default :: #force_inline proc (out: ^TextureDescription) {
+Texture_Description_default :: #force_inline proc (out: ^Texture_Description,
+
+                                                   type := Texture_Type.Texture2D,
+                                                   dimensions := [3]i32{},
+                                                   format := Texture_Format.None,
+                                                   usage := Texture_Usage.Sampled,
+
+                                                   filter_magnification := Texture_Filter.Linear,
+                                                   filter_minification := Texture_Filter.Linear,
+
+                                                   mipmap_mode := Texture_Filter.Linear,
+                                                   ) {
 	out^ = {
-		type = .Texture2D,
-		dimensions = {},
+		type = type,
+		dimensions = dimensions,
+
 		mip_count = 1,
-		layer_count = 1,
 		sample_count = 1,
-		format = .None,
-		usage = .Sampled,
+
+		format = format,
+		usage = usage,
+
 		filter_magnification = .Linear,
 		filter_minification = .Linear,
 		mipmap_mode = .Linear
 	}
 }
 
-TextureType :: enum i32 {
+TextureViewDescription :: struct {
+	format: Texture_Format,
+	base_mip: i32,
+	mip_count: i32,
+	base_layer: i32,
+	layer_count: i32,
+}
+
+TextureViewDescription_default :: #force_inline proc (out: ^TextureViewDescription) {
+	out.format = .None
+	out.base_mip = 0
+	out.mip_count = -1
+	out.base_layer = 0
+	out.layer_count = 1//-1
+}
+
+Texture :: struct {
+	id: u32,
+	handle: u64,
+	type: Texture_Type,
+	usage: Texture_Usage,
+	format: Texture_Format
+}
+
+TextureDescriptor :: struct #raw_union {
+	bindless: u64,
+	bindful:  u32,
+}
+
+
+/* Defines the layout of the texture data. */
+Texture_Type :: enum i32 {
+	/* One-dimensional (length: .x). */
 	Texture1D,
+	/* Two-dimensional (width: .x; height: .y). */
 	Texture2D,
+	/* Three-dimensional (width: .x; height: .y; length/depth: .z). */
 	Texture3D,
 
+	/* Cubemaps. A set of six 2D face images (same as Texture2D). */
 	Cube,
+	/* Array of cubemaps. (width: .x; height: .y; count: .z). */
 	Cube_Array,
 
+	/* Array of 2D textures. (same as Cube_Array). */
 	Texture2D_Array,
 }
 
-TextureFormat :: enum i32 {
+/* Defines the unit of a pixel for the texture. */
+Texture_Format :: enum i32 {
+	/* TODO */
 	None,
 
 	R8_UnsignedNormalized,
@@ -77,55 +134,36 @@ TextureFormat :: enum i32 {
 	Depth32_Float_Stencil8_UnsignedInt,
 }
 
-TextureUsage :: enum i32 {
+/* TODO */
+Texture_Usage :: enum i32 {
 	Sampled,
 	Storage,
 	ColorAttachment,
 	DepthStencilAttachment,
 }
 
-TextureFilter :: enum i32 {
+/* TODO */
+Texture_Filter :: enum i32 {
 	Nearest,
 	Linear,
 }
 
+/* TODO */
 MipmapMode :: enum i32 {
 	None,
 	Nearest,
 	Linear,
 }
 
-Texture :: struct {
-	id: u32,
-	handle: u64,
-	type: TextureType,
-	usage: TextureUsage,
-	format: TextureFormat
-}
-
-TextureViewDescription :: struct {
-	format: TextureFormat,
-	base_mip: i32,
-	mip_count: i32,
-	base_layer: i32,
-	layer_count: i32,
-}
-
-TextureViewDescription_default :: #force_inline proc (out: ^TextureViewDescription) {
-	out.format = .None
-	out.base_mip = 0
-	out.mip_count = -1
-	out.base_layer = 0
-	out.layer_count = 1//-1
-}
 
 
-createTexture :: proc(desc: TextureDescription, loc := #caller_location) -> (tex: Texture) {
+createTexture :: proc(desc: Texture_Description, loc := #caller_location) -> (tex: Texture) {
 	if !_ensure_features({.TexStorage, .DirectStateAccess}, loc) { return }
 	if desc.format == .None {
-		error(.UnspecifiedTextureFormat, loc = loc)
+		error(.UnspecifiedTexture_Format, loc = loc)
 		return
 	}
+	assert(desc.sample_count == 1, "TODO: desc.sample_count must be 1 for now, as it's currently unsupported.", loc)
 
 	tex.usage = desc.usage
 	tex.type = desc.type
@@ -133,29 +171,6 @@ createTexture :: proc(desc: TextureDescription, loc := #caller_location) -> (tex
 
 	native_type := LUT_TEXTURE_TYPE_TO_OPENGL[desc.type]
 	gl.CreateTextures(native_type, 1, &tex.id)
-
-	filter_to_GL :: #force_inline proc(filter: TextureFilter, mipmap: MipmapMode) -> (res: i32) {
-		switch mipmap {
-		case .None:
-			switch filter {
-			case .Nearest: res = gl.NEAREST
-			case .Linear:  res = gl.LINEAR
-			}
-
-		case .Nearest:
-			switch filter {
-			case .Nearest: res = gl.NEAREST_MIPMAP_NEAREST
-			case .Linear:  res = gl.LINEAR_MIPMAP_NEAREST
-			}
-
-		case .Linear:
-			switch filter {
-			case .Nearest: res = gl.NEAREST_MIPMAP_LINEAR
-			case .Linear:  res = gl.LINEAR_MIPMAP_LINEAR
-			}
-		}
-		return
-	}
 
 	gl.TextureParameteri(tex.id, gl.TEXTURE_MAG_FILTER, gl.LINEAR if desc.filter_magnification == .Linear else gl.NEAREST)
 	gl.TextureParameteri(tex.id, gl.TEXTURE_MIN_FILTER, filter_to_GL(desc.filter_minification, desc.mipmap_mode))
@@ -195,62 +210,77 @@ createTexture :: proc(desc: TextureDescription, loc := #caller_location) -> (tex
 		gl.MakeTextureHandleResidentARB(tex.handle)
 	}
 
+	filter_to_GL :: #force_inline proc(filter: Texture_Filter, mipmap: MipmapMode) -> (res: i32) {
+		switch mipmap {
+		case .None:
+			switch filter {
+			case .Nearest: res = gl.NEAREST
+			case .Linear:  res = gl.LINEAR
+			}
+
+		case .Nearest:
+			switch filter {
+			case .Nearest: res = gl.NEAREST_MIPMAP_NEAREST
+			case .Linear:  res = gl.LINEAR_MIPMAP_NEAREST
+			}
+
+		case .Linear:
+			switch filter {
+			case .Nearest: res = gl.NEAREST_MIPMAP_LINEAR
+			case .Linear:  res = gl.LINEAR_MIPMAP_LINEAR
+			}
+		}
+		return
+	}
+
 	return
 }
 
-copyToTexture :: proc(tex: Texture, data: [^]u8, desc: TextureDescription, offset := [3]i32{0, 0, 0}, loc := #caller_location) {
+copyToTexture :: proc(tex: Texture, data: [^]u8, size := [3]i32{0, 0, 0}, offset := [3]i32{0, 0, 0}, loc := #caller_location) {
+	if !_ensure_features({.TexStorage, .DirectStateAccess}, loc) { return }
 	if tex.id == 0 {
 		error(.InvalidTexture, loc = loc)
 		return
 	}
-	if desc.format == .None {
-		error(.UnspecifiedTextureFormat, loc = loc)
-		return
-	}
-	if .DirectStateAccess not_in ctx.features {
-		error(.Unsupported, loc = loc)
-		return
-	}
 
 	switch tex.usage {
-	case .Storage:
+	case .Sampled:
 		if .BufferStorage not_in ctx.features {
 			error(.Unsupported, loc = loc)
 			return
 		}
-		switch desc.type {
+		switch tex.type {
 		case .Texture1D:
+			assert(size.x > 0, "Length of 1D texture should be larger than zero.", loc)
 			panic("Unimplemented")
 
 		case .Texture2D, .Cube:
+			assert(size.x > 0, "Width of 2D texture/Cube should be larger than zero.", loc)
+			assert(size.y > 0, "Height of 2D texture/Cube should be larger than zero.", loc)
 			gl.TextureSubImage2D(
-				tex.id,
-				0,
-				offset.x, offset.y,
-				desc.dimensions.x,
-				desc.dimensions.y,
-				LUT_TEXTURE_FORMAT_TO_PIXEL_TYPE_OPENGL[desc.format],
-				LUT_TEXTURE_FORMAT_TO_DATA_TYPE_OPENGL[desc.format],
+				tex.id, 0,
+				offset.x, offset.y, size.x, size.y,
+				LUT_TEXTURE_FORMAT_TO_PIXEL_TYPE_OPENGL[tex.format], LUT_TEXTURE_FORMAT_TO_DATA_TYPE_OPENGL[tex.format],
 				data
 			)
 
 		case .Texture3D, .Texture2D_Array, .Cube_Array:
+			assert(size.x > 0, "Width of Texture3D/Texture2D_Array/Cube_Array should be larger than zero.", loc)
+			assert(size.y > 0, "Height of Texture3D/Texture2D_Array/Cube_Array should be larger than zero.", loc)
+			assert(tex.type == .Texture3D && size.z >= 0, "Index of Texture2D_Array/Cube_Array should not be negative.", loc)
+			assert(tex.type != .Texture3D && size.z > 0, "Length of Texture3D should not be negative.", loc)
+
 			gl.TextureSubImage3D(
-				tex.id,
-				0,
-				offset.x, offset.y, offset.z,
-				desc.dimensions.x,
-				desc.dimensions.y,
-				desc.dimensions.z,
-				LUT_TEXTURE_FORMAT_TO_PIXEL_TYPE_OPENGL[desc.format],
-				LUT_TEXTURE_FORMAT_TO_DATA_TYPE_OPENGL[desc.format],
+				tex.id, 0,
+				offset.x, offset.y, offset.z, size.x, size.y, size.z,
+				LUT_TEXTURE_FORMAT_TO_PIXEL_TYPE_OPENGL[tex.format], LUT_TEXTURE_FORMAT_TO_DATA_TYPE_OPENGL[tex.format],
 				data
 			)
 
 		}
 
 
-	case .Sampled, .ColorAttachment, .DepthStencilAttachment:
+	case .Storage, .ColorAttachment, .DepthStencilAttachment:
 		panic("Unimplemented")
 	}
 

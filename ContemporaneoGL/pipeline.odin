@@ -42,7 +42,7 @@ Rasterizer_Description :: struct #all_or_none {
 	/* Number of samples used for multisample rendering. */
 	sample_count: i32,
 	/* Format of the depth-stencil attachment used by the pipeline. */
-	depth_stencil_format: TextureFormat,
+	depth_stencil_format: Texture_Format,
 }
 
 Rasterizer_Description_default :: #force_inline proc (out: ^Rasterizer_Description,
@@ -50,7 +50,7 @@ Rasterizer_Description_default :: #force_inline proc (out: ^Rasterizer_Descripti
                                                       cull := Cull.None,
                                                       alpha_to_coverage := false,
                                                       sample_count: i32 = 1,
-                                                      depth_stencil_format := TextureFormat.None
+                                                      depth_stencil_format := Texture_Format.None
 													) {
 	out^ = {
 		topology = topology,

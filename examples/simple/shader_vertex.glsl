@@ -1,3 +1,5 @@
+#version 450
+
 struct Vertex {
 	vec3 pos;
 };

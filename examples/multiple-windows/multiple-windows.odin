@@ -1,7 +1,9 @@
 package main
 
 import gpu "../../ContemporaneoGL"
-import RGFW "../RGFW"
+import RGFW "resources:RGFW"
+import helper "resources:helper"
+
 
 main :: proc() {
 	RGFW.init("RGFW Example", {.OpenGL})
@@ -22,7 +24,7 @@ main :: proc() {
 	defer RGFW.window_close(window2)
 
 	desc: gpu.Context_Description
-	gpu.Context_Description_default(&desc, context_proc = RGFW.OpenGL_ContextProcedure)
+	gpu.Context_Description_default(&desc, context_proc = helper.OpenGL_ContextProcedure_RGFW)
 	gpu.createContext(desc)
 
 	desc_swapchain: gpu.Swapchain_Description

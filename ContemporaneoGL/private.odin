@@ -166,23 +166,15 @@ _validate_draw :: proc(index_type: IndexType, ibo: Memory, index_count: int, loc
 
 	_validate_buffer(loc, ibo, index_count, type_size, 0)
 
-	values: [2]i32
-	props := [?]u32{gl.BUFFER_BINDING, gl.REFERENCED_BY_VERTEX_SHADER}
+	for _, i in s.current_pipeline.resource_bindings {
+		bound_buffer: i32
+		gl.GetIntegeri_v(gl.SHADER_STORAGE_BUFFER_BINDING, cast(u32)i, &bound_buffer)
 
-	for name, i in s.current_pipeline.resource_bindings {
-		gl.GetProgramResourceiv(s.current_pipeline.program, gl.SHADER_STORAGE_BLOCK, cast(u32)i, 2, &props[0], 2, nil, &values[0])
-
-		if values[0] == 0 {
-			bound_buffer: i32 = 0
-			gl.GetIntegeri_v(gl.SHADER_STORAGE_BUFFER_BINDING, 0, &bound_buffer)
-
-			ensure(
-				bound_buffer != 0,
-				"Resource binding 0 exists in the vertex shader, yet has not been set. Very suspicious, did you forget to call 'bindMemory' " +
-				"before the draw call?", loc
-			)
-			break
-		}
+		ensure(
+			bound_buffer != 0,
+			"There is a resource bindings that has yet has to be bound. Very suspicious, did you forget to call 'bindMemory' " +
+			"before the draw call?", loc
+		)
 	}
 }
 
@@ -264,7 +256,7 @@ LUT_BLEND_FACTOR_TO_OPENGL := [BlendFactor]u32{
 	.SrcAlphaSaturate     = gl.SRC_ALPHA_SATURATE
 }
 
-LUT_TEXTURE_TYPE_TO_OPENGL := [TextureType]u32{
+LUT_TEXTURE_TYPE_TO_OPENGL := [Texture_Type]u32{
 	.Texture1D = gl.TEXTURE_1D,
 	.Texture2D = gl.TEXTURE_2D,
 	.Texture3D = gl.TEXTURE_3D,
@@ -275,7 +267,7 @@ LUT_TEXTURE_TYPE_TO_OPENGL := [TextureType]u32{
 	.Texture2D_Array = gl.TEXTURE_2D_ARRAY,
 }
 
-LUT_TEXTURE_FORMAT_TO_OPENGL := [TextureFormat]u32{
+LUT_TEXTURE_FORMAT_TO_OPENGL := [Texture_Format]u32{
 	.None = 0,
 
 	.R8_UnsignedNormalized = gl.R8,
@@ -309,7 +301,7 @@ LUT_TEXTURE_FORMAT_TO_OPENGL := [TextureFormat]u32{
 	.Depth32_Float_Stencil8_UnsignedInt = gl.DEPTH32F_STENCIL8,
 }
 
-LUT_TEXTURE_FORMAT_TO_PIXEL_TYPE_OPENGL := [TextureFormat]u32{
+LUT_TEXTURE_FORMAT_TO_PIXEL_TYPE_OPENGL := [Texture_Format]u32{
 	.None = 0,
 
 	.R8_UnsignedNormalized    = gl.RED,
@@ -343,7 +335,7 @@ LUT_TEXTURE_FORMAT_TO_PIXEL_TYPE_OPENGL := [TextureFormat]u32{
 }
 
 // TODO(EimaMei): This is really funky.
-LUT_TEXTURE_FORMAT_TO_DATA_TYPE_OPENGL := [TextureFormat]u32{
+LUT_TEXTURE_FORMAT_TO_DATA_TYPE_OPENGL := [Texture_Format]u32{
 	.None = 0,
 
 	.R8_UnsignedNormalized    = gl.UNSIGNED_BYTE,

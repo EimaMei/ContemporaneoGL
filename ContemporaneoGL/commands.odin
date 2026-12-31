@@ -89,7 +89,7 @@ Viewport_Description :: struct #all_or_none {
 
 Viewport_Description_default :: #force_inline proc (out: ^Viewport_Description) {
 	out^ = {
-		viewport = {},
+		viewport = ctx.initial_viewport,
 
 		min_depth = 0.0,
 		max_depth = 1.0
