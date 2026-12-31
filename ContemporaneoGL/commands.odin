@@ -9,8 +9,10 @@ RenderPass_Description :: struct #all_or_none {
 	using viewport_desc: Viewport_Description
 }
 
-RenderPass_Description_default :: #force_inline proc (out: ^RenderPass_Description,
-                                                      target_color: []RenderTarget_Description = {}) {
+RenderPass_Description_default :: #force_inline proc (
+	out: ^RenderPass_Description,
+	target_color: []RenderTarget_Description = {}
+) {
 	out^ = {
 		target_color = target_color,
 		target_depth = {},
@@ -36,11 +38,12 @@ RenderTarget_Description :: struct #all_or_none {
 	layer: i32,
 }
 
-RenderTarget_Description_defaultColor :: #force_inline proc (out: ^RenderTarget_Description,
-                                                             load_operation := LoadOperation.Clear,
-                                                             store_operation := StoreOperation.Store,
-                                                             color: [4]f32 = 1
-                                                             ) {
+RenderTarget_Description_defaultColor :: #force_inline proc (
+	out: ^RenderTarget_Description,
+	load_operation := LoadOperation.Clear,
+	store_operation := StoreOperation.Store,
+	color: [4]f32 = 1
+) {
 	out^ = {
 		framebuffer = {},
 

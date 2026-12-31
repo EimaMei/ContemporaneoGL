@@ -1,3 +1,13 @@
+/* 
+
+simple.odin
+
+
+This is the beginner example that explains how to use CGL, what every little procedure and structure does and means, etc.
+Other examples will not bother explaining as much as this one. 
+
+*/
+
 package main
 
 import gpu "../../ContemporaneoGL"
@@ -13,15 +23,18 @@ main :: proc() {
 
 	/* Describe how CGL context shall be made. See the type's documentation for further information. */
 	desc := gpu.Context_Description{
-		// TODO
+		/* In order to render on screen, CGL requires a procedure which provides basic communication between it and the
+		 * owner of the OpenGL context (that being the window). */
 		opengl_context_proc = helper.OpenGL_ContextProcedure_RGFW,
 
-		// If you want full debug capabilities, you can use 'gpu.Context_FlagsDebug'. Note that it might affect performance.
+		/* If you want full debug capabilities, you can use 'gpu.Context_FlagsDebug'. Note that it might affect performance. */
 		flags = {},
 		/* It's recommended that for errors and warnings you set any kind of valid logger beforehand as by default Odin doesn't
 		 * create one. */
 		logger = context.logger,
 
+		/* What OpenGL features to exclude from being used internally. This is mostly useful for testing when targeting
+		 * hardware that might not support specific features (most notably .BindlessTextures). By default this should be {}. */
 		opengl_features_to_exclude = {}
 	}
 
@@ -42,7 +55,7 @@ main :: proc() {
 	defer gpu.destroyPipeline(pipeline)
 
 	/* To utilize this library (and modern GPU programming in general), you have to be aware of how std430 alignment works.
-	 * Very often bugs appear due to a mistmatch between an Odin struct and a Shader struct. */
+	 * Very often bugs appear due to a mistmatch between an Odin and Shader struct. */
 	Vertex :: struct #align(16) {
 		pos: [3]f32,
 		// This structure has invisible padding

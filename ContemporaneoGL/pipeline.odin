@@ -46,12 +46,12 @@ Rasterizer_Description :: struct #all_or_none {
 }
 
 Rasterizer_Description_default :: #force_inline proc (out: ^Rasterizer_Description,
-                                                      topology := Topology.Triangle_List,
-                                                      cull := Cull.None,
-                                                      alpha_to_coverage := false,
-                                                      sample_count: i32 = 1,
-                                                      depth_stencil_format := Texture_Format.None
-													) {
+	topology := Topology.Triangle_List,
+	cull := Cull.None,
+	alpha_to_coverage := false,
+	sample_count: i32 = 1,
+	depth_stencil_format := Texture_Format.None
+) {
 	out^ = {
 		topology = topology,
 		cull = cull,
@@ -73,10 +73,12 @@ Cull :: enum i32 {
 	All
 }
 
-createPipeline :: proc(vertex_shader_glsl, pixel_shader_glsl: string,
-                       desc: Rasterizer_Description,
-                       alloc := context.allocator,
-                       loc := #caller_location) -> (p: ^Pipeline) {
+createPipeline :: proc(
+	vertex_shader_glsl, pixel_shader_glsl: string,
+	desc: Rasterizer_Description,
+	alloc := context.allocator,
+	loc := #caller_location
+) -> (p: ^Pipeline) {
 	_validate_swapchain(loc)
 	p = _allocate_object(Pipeline, alloc, loc)
 	if p == nil { return }

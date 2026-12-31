@@ -53,6 +53,7 @@ alloc :: proc(size: int, loc := #caller_location) -> (mem: Memory) {
 /* GPU memory free. */
 free :: proc(mem: Memory, loc := #caller_location) -> bool {
 	_ensure_features({.BufferStorage}, loc) or_return
+	_validate_buffer(loc, mem, 0, 0, 0, ignore_count = true)
 
 	id := mem.id
 	gl.UnmapNamedBuffer(id)

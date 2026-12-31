@@ -17,6 +17,8 @@ OpenGL_ContextProcedure_RGFW :: proc(cmd: gpu.OpenGL_ContextProcedure_Command, v
 	case .window_swapBuffers:
 		RGFW.window_swapBuffers_OpenGL(cast(^RGFW.window)value[0].window)
 
+	/* The two commands below are not mandatory for CGL to function, however they aid in debugging and validating specific
+	 * edge cases, such as programatically detecting the absence of a shared context. */
 	case .GetCurrentContext:
 		res.ctx = RGFW.getCurrentContext_OpenGL()
 

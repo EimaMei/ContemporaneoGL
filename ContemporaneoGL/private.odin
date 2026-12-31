@@ -104,7 +104,7 @@ _validate_swapchain :: proc(loc: runtime.Source_Code_Location, check_pipeline :=
 	}
 }
 
-_validate_buffer :: proc(loc: runtime.Source_Code_Location, mem: Memory, count, type_size, stride: int) {
+_validate_buffer :: proc(loc: runtime.Source_Code_Location, mem: Memory, count, type_size, stride: int, ignore_count := false) {
 	if !context_isEnabled(.Debug_PedanticValidation) { return }
 	value: i64
 
@@ -116,19 +116,15 @@ _validate_buffer :: proc(loc: runtime.Source_Code_Location, mem: Memory, count, 
 		"Provided memory is not a valid buffer. Either the buffer is genuinely invalid or, if multiple windows are used," +
 		" shared OpenGL context functionality is not being utilized.", loc
 	)
-	ensure(mem.offset % stride == 0, "Invalid alignment. Most likely the offset is bad.", loc = loc)
+	ensure(stride == 0 || mem.offset % stride == 0, "Invalid alignment. Most likely the offset is bad.", loc = loc)
 
 	gl.GetNamedBufferParameteri64v(mem.id, gl.BUFFER_SIZE, &value)
-	ensure(
-		value == cast(i64)mem.size,
-		"For whatever bizarre reason, the memory's size from the OpenGL context differs from CGL's. " +
-		"Might be a library bug.", loc
-	)
+	ensure(mem.offset >= 0 && mem.offset <= cast(int)value, "Memory's offset is invalid.", loc)
 
-	ensure(count > 0, "Index count is zero or negative.", loc)
-	ensure(type_size * count <= mem.size, "Index count times the type size is larger than the size of the IBO.", loc)
-
-
+	if !ignore_count {
+		ensure(count > 0, "Index count is zero or negative.", loc)
+		ensure(type_size * count <= mem.size, "Index count times the type size is larger than the size of the IBO.", loc)
+	}
 }
 
 _validate_pipeline :: proc(loc: runtime.Source_Code_Location, p: ^Pipeline) {

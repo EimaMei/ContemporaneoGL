@@ -48,13 +48,14 @@ Context_Description :: struct #all_or_none {
 	opengl_features_to_exclude: OpenGL_Features
 }
 
-Context_Description_default :: #force_inline proc(desc: ^Context_Description,
-                                                  context_proc: OpenGL_ContextProcedure,
-                                                  flags := Context_FlagsDebug,
-                                                  logger := context.logger,
-                                                  opengl_features_to_exclude := OpenGL_Features{}
-                                                  ) {
-	desc^ = {
+Context_Description_default :: #force_inline proc(
+	out: ^Context_Description,
+	context_proc: OpenGL_ContextProcedure,
+	flags := Context_FlagsDebug,
+	logger := context.logger,
+	opengl_features_to_exclude := OpenGL_Features{}
+) {
+	out^ = {
 		opengl_context_proc = context_proc,
 
 		flags = flags,
@@ -63,11 +64,6 @@ Context_Description_default :: #force_inline proc(desc: ^Context_Description,
 		opengl_features_to_exclude = opengl_features_to_exclude
 	}
 }
-
-/* Takes a C-string input and returns a pointer to an OpenGL procedure. */
-Proc_GetProcAddress :: #type proc (procname: cstring) -> rawptr
-/* Binds the OpenGL context to the specified window. */
-Proc_MakeCurrentContext :: #type proc (window: rawptr)
 
 
 /* Optional features to enable specific, miscellaneous behavior like debugging. */

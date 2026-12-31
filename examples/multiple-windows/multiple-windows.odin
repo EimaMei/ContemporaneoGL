@@ -1,3 +1,14 @@
+/*
+
+multiple-windows.odin
+
+
+This example showcases how you can do rendering on multiple, seperate windows. Please beware that if you choose to use
+a different windowing library other than RGFW, make sure it supports shared context, as otherwise CGL won't be able to
+support this functionality.
+
+*/
+
 package main
 
 import gpu "../../ContemporaneoGL"

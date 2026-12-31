@@ -7,17 +7,19 @@ Swapchain_Description :: struct {
 	window: rawptr,
 	/* See type's documentation. */
 	present_mode: PresentMode,
-	/* 
+	/*
 	 * TODO
 	 * Number of framebuffers that a swapchain contains. 1 and 2 (single and double buffers) counts are supported, 3 if
 	 * the OpenGL context supports, any more will assert. */
 	is_double_buffered: bool
 }
 
-Swapchain_Description_default :: #force_inline proc(out: ^Swapchain_Description,
-                                                    window: rawptr,
-                                                    present_mode := PresentMode.VSync,
-                                                    is_double_buffered := true) {
+Swapchain_Description_default :: #force_inline proc(
+	out: ^Swapchain_Description,
+	window: rawptr,
+	present_mode := PresentMode.VSync,
+	is_double_buffered := true
+) {
 	out^ = {
 		window = window,
 		present_mode = present_mode,

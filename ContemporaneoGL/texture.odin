@@ -23,18 +23,19 @@ Texture_Description :: struct #all_or_none {
 	mipmap_mode: MipmapMode
 }
 
-Texture_Description_default :: #force_inline proc (out: ^Texture_Description,
+Texture_Description_default :: #force_inline proc (
+	out: ^Texture_Description,
 
-                                                   type := Texture_Type.Texture2D,
-                                                   dimensions := [3]i32{},
-                                                   format := Texture_Format.None,
-                                                   usage := Texture_Usage.Sampled,
+	type := Texture_Type.Texture2D,
+	dimensions := [3]i32{},
+	format := Texture_Format.None,
+	usage := Texture_Usage.Sampled,
 
-                                                   filter_magnification := Texture_Filter.Linear,
-                                                   filter_minification := Texture_Filter.Linear,
+	filter_magnification := Texture_Filter.Linear,
+	filter_minification := Texture_Filter.Linear,
 
-                                                   mipmap_mode := Texture_Filter.Linear,
-                                                   ) {
+	mipmap_mode := Texture_Filter.Linear,
+) {
 	out^ = {
 		type = type,
 		dimensions = dimensions,
