@@ -1,6 +1,6 @@
 /* 
 
-simple-allocator.odin
+allocator.odin
 
 
 This is the exact same example as 'textures.odin' except it briefly showcases basic allocator memory-manegemnt on CGL
@@ -11,15 +11,13 @@ to manage any kind of memory on OpenGL.
 
 package main
 
-import "core:log"
-import gpu "../../ContemporaneoGL"
-import gpu_extra "../../ContemporaneoGL/extras"
+import gpu "../../../ContemporaneoGL"
+import gpu_extra "../../../ContemporaneoGL/extras"
 
 import RGFW "resources:RGFW"
 import helper "resources:helper"
 
 main :: proc() {
-	context.logger = log.create_console_logger()
 	win := window_init_RGFW()
 	defer window_destroy_RGFW(win)
 

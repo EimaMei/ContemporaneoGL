@@ -100,7 +100,7 @@ very easily implement CGL in a bare-bones language like C if you want to (I didn
 
 To compile individual examples:
 1. enter the `examples` folder;
-2. if on Windows, run `build EXAMPLE=<folder name>`; if on Unix, run `make EXAMPLE=<folder name>`.
+2. if on Windows, run `build EXAMPLE=<simple/intermediate/advanced>/<example name>`; if on Unix, run `make EXAMPLE=<simple/intermediate/advanced>/<example name>`.
 
 # License (MIT License)
 Copyright (c) 2026 Eimantas Meištininkas

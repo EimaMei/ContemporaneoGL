@@ -10,7 +10,8 @@ Other examples will not bother explaining as much as this one.
 
 package main
 
-import gpu "../../ContemporaneoGL"
+import gpu "../../../ContemporaneoGL"
+
 import RGFW "resources:RGFW"
 import helper "resources:helper"
 
