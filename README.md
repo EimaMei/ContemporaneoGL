@@ -95,3 +95,30 @@ introduced huge dependencies or complicated logic. Why would a low-level systems
 Speaking of dependencies, CGL only has to use `vendor:GL`, `base:runtime`, `base:intrinsics` and `core:log` (for the error
 logs). It also doesn't rely on expensive or high-level programming concepts like on allocators, polymorphism, etc. You could
 very easily implement CGL in a bare-bones language like C if you want to (I didn't because I don't want to write in C anymore).
+
+# Examples
+
+To compile individual examples:
+1. enter the `examples` folder;
+2. if on Windows, run `build EXAMPLE=<folder name>`; if on Unix, run `make EXAMPLE=<folder name>`.
+
+# License (MIT License)
+Copyright (c) 2026 Eimantas Meištininkas
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
