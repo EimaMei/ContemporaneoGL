@@ -2,7 +2,7 @@
 CGL is a low-level graphics library that takes heavy inspiration from ["No Graphics API"](https://sebastianaaltonen.com/blog/no-graphics-api/) by Sebastian Aaltonen.
 The main point of the project is to study cutting-edge (contemporary) GPU programming techniques and to learn how they can
 be implemented in pre-existing APIs, even in one like OpenGL, which has suffered from decades of technical debt and is
-supposedly unfit for "modern" development. 
+supposedly unfit for "modern" development.
 
 # Barebones examples
 NOTE: no comments; `/* ... */` indicates code relating to the window library.
@@ -54,7 +54,7 @@ main :: proc() {
 
 		desc_render_pass: gpu.RenderPass_Description
 		gpu.RenderPass_Description_default(&desc_render_pass, target_color = {desc_render_target})
-        desc_render_pass.viewport.zw = {/* ... */, /* ... */}
+		desc_render_pass.viewport.zw = {/* ... */, /* ... */}
 
 		gpu.beginRenderPass(desc_render_pass); {
 			defer gpu.endRenderPass()
@@ -82,7 +82,7 @@ On the other, these exact abstractions genuinely make GPU programming much simpl
 leaves you the bare essentials to tinker with. In reality, CGL takes better advantage of said abstractions compared to
 OpenGL as its vomit-inducing features (like VAOs) and general design have been either completely removed or dramatically
 improved. Given that someone is completely new to GPU programming, I would wager they would have a significantly easier
-time (and, honestly, more productive, too) learning how to do it properly with CGL rather than with regular OpenGL or 
+time (and, honestly, more productive, too) learning how to do it properly with CGL rather than with regular OpenGL or
 even Vulkan. Consider how many online learning resources there are which claim to teach "modern OpenGL" but end up displaying
 OpenGL 3 style code.
 
