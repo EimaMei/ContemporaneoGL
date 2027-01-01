@@ -1,0 +1,9 @@
+General:
+- Replace 'TODO' comments with actual documentation
+- Compressed texture support.
+
+Examples:
+- Texture heap
+- Bindful
+- Instanced/DIC
+- "Really good 2D"

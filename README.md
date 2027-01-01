@@ -103,7 +103,7 @@ To compile individual examples:
 2. if on Windows, run `build EXAMPLE=<simple/intermediate/advanced>/<example name>`; if on Unix, run `make EXAMPLE=<simple/intermediate/advanced>/<example name>`.
 
 # License (MIT License)
-Copyright (c) 2026 Eimantas Meištininkas
+Copyright (c) 2026-2027 Eimantas Meištininkas
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

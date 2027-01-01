@@ -8,6 +8,8 @@ Allocator :: struct {
 
 DEFAULT_ALIGNMENT :: runtime.DEFAULT_ALIGNMENT
 
+/* TODO */
+Memory :: struct ($T: typeid) { using _d: gpu.Memory }
 
 
 allocator_make :: proc(out: ^Allocator, capacity: int, loc := #caller_location) {
@@ -40,7 +42,7 @@ alloc :: proc(
 	res = a.backing
 	res.offset = ptr
 	res.size = size
-	
+
 	a.backing.offset += size + padding
 	return
 }
@@ -50,6 +52,33 @@ free_all :: proc(a: ^Allocator, loc := #caller_location) {
 	a.backing.offset = 0
 }
 
+
+/* TODO */
+new :: proc(
+	allocator: ^Allocator,
+	$T: typeid,
+	alignment := DEFAULT_ALIGNMENT,
+	loc := #caller_location
+) -> Memory(T) {
+	return {alloc(allocator, size_of(T), alignment, loc)}
+}
+
+/* TODO */
+new_clone :: proc(
+	allocator: ^Allocator,
+	T: $E,
+	alignment := DEFAULT_ALIGNMENT,
+	loc := #caller_location
+) -> (res: Memory(E)) {
+	res._d = new(allocator, E, alignment, loc)
+	if res.mem_start == nil { return }
+
+	T := T
+	gpu.copy(res, &T, size_of(T), loc)
+	return
+}
+
+
 /* TODO */
 make:: proc(
 	allocator: ^Allocator,
@@ -57,8 +86,8 @@ make:: proc(
 	#any_int len: int,
 	alignment := DEFAULT_ALIGNMENT,
 	loc := #caller_location
-) -> gpu.Memory {
-	return alloc(allocator, len * size_of(E), alignment, loc)
+) -> Memory(E) {
+	return {alloc(allocator, len * size_of(E), alignment, loc)}
 }
 
 /* TODO */
@@ -67,8 +96,8 @@ make_clone :: proc(
 	slice: []$E,
 	alignment := DEFAULT_ALIGNMENT,
 	loc := #caller_location
-) -> (res: gpu.Memory) {
-	res = make(allocator, type_of(slice), len(slice), alignment, loc)
+) -> (res: Memory(E)) {
+	res._d = make(allocator, type_of(slice), len(slice), alignment, loc)
 	if res.mem_start == nil { return }
 
 	gpu.copy(res, &slice[0], len(slice) * size_of(slice[0]), loc)
@@ -79,7 +108,8 @@ make_clone :: proc(
 /* TODO */
 copy :: proc {
 	gpu.copy,
-	copy_slice
+	copy_slice,
+	copy_single,
 }
 
 /* GPU equivalent to 'runtime.copy_slice' */
@@ -89,6 +119,35 @@ copy_slice :: proc(dst: gpu.Memory, src: $T/[]$E, loc := #caller_location) -> (c
 	return
 }
 
+/* TODO */
+copy_single :: proc(dst: gpu.Memory, src: $T, loc := #caller_location) -> (copied: int) {
+	copied = min(dst.size / size_of(T), 1)
+	src := src
+	copy(dst, &src, copied * size_of(T), loc)
+	return
+}
+
+
+/* TODO */
+slice :: proc {
+	slice_low,
+	slice_low_high,
+}
+
+slice_low :: #force_inline proc (arr: Memory($T), low: int = 0) -> (res: Memory(T)) {
+	res = arr
+	amount := low * size_of(T)
+	res.offset += amount
+	res.size   -= amount
+	return
+}
+
+slice_low_high :: #force_inline proc (arr: Memory($T), low, high: int) -> (res: Memory(T)) {
+	res = arr
+	res.offset += low * size_of(T)
+	res.size   -= (high - low) * size_of(T)
+	return
+}
 
 import gpu ".."
 import "base:runtime"
