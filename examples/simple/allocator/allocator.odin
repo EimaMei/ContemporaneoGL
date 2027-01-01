@@ -3,9 +3,9 @@
 allocator.odin
 
 
-This is the exact same example as 'textures.odin' except it briefly showcases basic allocator memory-manegemnt on CGL
-using the 'extra' procedures from gpu_extras. It perfectly demonstrates how you only truly need *one* allocated buffer
-to manage any kind of memory on OpenGL.
+This is similar to the example 'textures.odin' except it uses two textures and briefly showcases how memory-management
+can be done in CGL using the procedures from gpu_extra. It perfectly demonstrates how you truly need only one allocated
+buffer to manage any kind of memory on OpenGL.
 
 */
 
@@ -39,35 +39,64 @@ main :: proc() {
 	pipeline := gpu.createPipeline(#load("shader_vertex.glsl"), #load("shader_pixel.glsl"), pipeline_desc)
 	defer gpu.destroyPipeline(pipeline)
 
-	data, width, height := helper.load_image(#load("resources:freedom.png"))
-	defer helper.free_image(data)
+	tex_1: gpu.Texture; {
+		data, width, height := helper.load_image(#load("resources:freedom.png"))
+		defer helper.free_image(data)
+		
+		desc_tex: gpu.Texture_Description
+		gpu.Texture_Description_default(
+			&desc_tex,
+			dimensions = {width, height, 0},
+			format = .RGBA8_UnsignedNormalized,
+		)
+		
+		tex_1 = gpu.createTexture(desc_tex)
+		gpu.copyToTexture(tex_1, data, size = {width, height, 0})
+	}
+	defer gpu.destroyTexture(tex_1)
 
-	desc_tex: gpu.Texture_Description
-	gpu.Texture_Description_default(
-		&desc_tex,
-		dimensions = {width, height, 0},
-		format = .RGBA8_UnsignedNormalized,
-	)
+	tex_2: gpu.Texture; {
+		data, width, height := helper.load_image(#load("resources:school_of_athens.png"))
+		defer helper.free_image(data)
+		
+		desc_tex: gpu.Texture_Description
+		gpu.Texture_Description_default(
+			&desc_tex,
+			dimensions = {width, height, 0},
+			format = .RGBA8_UnsignedNormalized,
+		)
+		
+		tex_2 = gpu.createTexture(desc_tex)
+		gpu.copyToTexture(tex_2, data, size = {width, height, 0})
+	}
+	defer gpu.destroyTexture(tex_2)
 
-	tex := gpu.createTexture(desc_tex)
-	defer gpu.destroyTexture(tex)
-	gpu.copyToTexture(tex, data, size = {width, height, 0})
-
-
-	/* TODO */
+	/* The basic idea behind 'gpu_extra.Allocator' is identical to that of an arena allocator. A large buffer is allocated
+	 * once, then every subsequent allocation only occupies the next adjacent region from that buffer instead of "the GPU's
+	 * heap". As a result, you don't have to (and for that matter, cannot) free each individual object, only the allocator
+	 * itself.
+	 * 
+	 * Furthermore, you can allocate any kind of memory and use it anywhere. There is no forced OpenGL segregation where
+	 * VBOs and EBOs and uniforms or whatever must be seperated - all of the above can reside in the same buffer without
+	 * issues. */
 	alloc: gpu_extra.Allocator
 	gpu_extra.allocator_make(&alloc, 1024)
 	defer gpu_extra.allocator_delete(alloc)
 
-	/* TODO */
-	mem_textures := gpu_extra.alloc(&alloc, 1 * size_of(gpu.TextureDescriptor))
-	/* TODO */
+	/* The same as 'gpu.alloc' except it doesn't create a separate OpenglGL buffer, meaning no 'gpu.free'. */
+	mem_textures := gpu_extra.alloc(&alloc, 2 * size_of(gpu.TextureDescriptor))
+	/* Similar to Odin's 'make_slice', functionally it's just syntax sugar. */
 	mem_indices := gpu_extra.make(&alloc, []u8, len(indices))
-	/* TODO */
+	/* This is equivalent to sequentally calling 'gpu_extra.make' and 'gpu.copy'. Note that if memory cannot be allocated,
+	 * the procedure _does not_ copy the contents of the slice into an empty buffer (for obvious reasons). */
 	mem_vertices := gpu_extra.make_clone(&alloc, vertices)
 
-	gpu.copy(mem_indices, raw_data(indices), len(indices) * size_of(indices[0]))
-	gpu.copy(mem_textures, &tex.handle, size_of(tex.handle))
+	/* Equivalent to 'gpu.copy'. */
+	gpu_extra.copy(mem_indices, raw_data(indices), len(indices) * size_of(indices[0]))
+
+	/* Syntax sugar to make copying odin slices into memory considerably easier. */
+	handles := []gpu.TextureDescriptor{tex_1.descriptor, tex_2.descriptor}
+	gpu_extra.copy(mem_textures, handles)
 	
 	gpu.mem_setResourceBinding(&mem_vertices, pipeline, "Vertices")
 	gpu.mem_setResourceBinding(&mem_textures, pipeline, "Textures")

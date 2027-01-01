@@ -3,13 +3,15 @@ package ContemporaneoGL_extra
 
 /* TODO */
 Allocator :: struct {
-	backing: gpu.Memory,
-	using _arena: mem.Arena
+	backing: gpu.Memory
 }
+
+DEFAULT_ALIGNMENT :: runtime.DEFAULT_ALIGNMENT
+
+
 
 allocator_make :: proc(out: ^Allocator, capacity: int, loc := #caller_location) {
 	out.backing = gpu.alloc(capacity, loc)
-	mem.arena_init(&out._arena, slice.from_ptr(cast(^u8)gpu.mem_getPointer(out.backing), out.backing.size))
 }
 
 allocator_delete :: proc(out: Allocator, loc := #caller_location) {
@@ -19,21 +21,33 @@ allocator_delete :: proc(out: Allocator, loc := #caller_location) {
 
 /* TODO */
 alloc :: proc(
-	allocator: ^Allocator,
+	a: ^Allocator,
 	#any_int size: int,
-	alignment := mem.DEFAULT_ALIGNMENT,
+	alignment := DEFAULT_ALIGNMENT,
 	loc := #caller_location
-) -> (res: gpu.Memory, err: mem.Allocator_Error) #optional_allocator_error {
-	old_offset := mem.align_forward_int(allocator.offset, gpu.ctx.info.alignment)
+) -> (res: gpu.Memory) {
+	assert(a != nil, loc = loc)
 
-	data: []byte
-	data = mem.arena_alloc_bytes_non_zeroed(&allocator._arena, size, alignment, loc) or_return
+	// NOTE(EimaMei): Taken & modified from core:mem/allocators.odin
+	ptr := runtime.align_forward_int(a.backing.offset, max(gpu.ctx.info.alignment, alignment))
+	padding := ptr - a.backing.offset
+	available := a.backing.size - a.backing.offset
+	if padding < 0 || padding > available || size > available - padding {
+		gpu.error(.OutOfMemory, loc)
+		return
+	}
 
-	res = allocator.backing
-	res.offset = old_offset
+	res = a.backing
+	res.offset = ptr
 	res.size = size
-
+	
+	a.backing.offset += size + padding
 	return
+}
+
+free_all :: proc(a: ^Allocator, loc := #caller_location) {
+	assert(a != nil, loc = loc)
+	a.backing.offset = 0
 }
 
 /* TODO */
@@ -41,9 +55,9 @@ make:: proc(
 	allocator: ^Allocator,
 	$T: typeid/[]$E,
 	#any_int len: int,
-	alignment := mem.DEFAULT_ALIGNMENT,
+	alignment := DEFAULT_ALIGNMENT,
 	loc := #caller_location
-) -> (gpu.Memory, mem.Allocator_Error) #optional_allocator_error {
+) -> gpu.Memory {
 	return alloc(allocator, len * size_of(E), alignment, loc)
 }
 
@@ -51,17 +65,30 @@ make:: proc(
 make_clone :: proc(
 	allocator: ^Allocator,
 	slice: []$E,
-	alignment := mem.DEFAULT_ALIGNMENT,
+	alignment := DEFAULT_ALIGNMENT,
 	loc := #caller_location
-) -> (res: gpu.Memory, err: mem.Allocator_Error) #optional_allocator_error {
-	res, err = make(allocator, type_of(slice), len(slice), alignment, loc)
-	if err != {} { return }
+) -> (res: gpu.Memory) {
+	res = make(allocator, type_of(slice), len(slice), alignment, loc)
+	if res.mem_start == nil { return }
 
 	gpu.copy(res, &slice[0], len(slice) * size_of(slice[0]), loc)
 	return
 }
 
 
+/* TODO */
+copy :: proc {
+	gpu.copy,
+	copy_slice
+}
+
+/* GPU equivalent to 'runtime.copy_slice' */
+copy_slice :: proc(dst: gpu.Memory, src: $T/[]$E, loc := #caller_location) -> (copied: int) {
+	copied = min(dst.size / size_of(E), len(src))
+	copy(dst, raw_data(src), copied * size_of(E), loc)
+	return
+}
+
+
 import gpu ".."
-import "core:slice"
-import "core:mem"
+import "base:runtime"

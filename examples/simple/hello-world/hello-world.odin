@@ -1,6 +1,6 @@
 /* 
 
-simple.odin
+hello-world.odin
 
 
 This is the beginner example that explains how to use CGL, what every little procedure and structure does and means, etc.
@@ -70,6 +70,10 @@ main :: proc() {
 
 	indices := []u8{ 0, 1, 3,  1, 2, 3 }
 
+	/* Instead of creating buffers and calling 'glBufferData', you actually have to allocate an exact amount of memory and
+	 * copy into it. If an allocation fails, an empty struct is returned.
+	 *
+	 * NOTE FOR ODIN USERS: 'gpu.alloc' and other memory-related procedures _do not_ zero the memory by default. */
 	mem_vertices := gpu.alloc(len(vertices) * size_of(vertices[0]))
 	defer gpu.free(mem_vertices)
 

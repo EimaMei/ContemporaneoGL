@@ -11,7 +11,7 @@ support this functionality.
 
 package main
 
-import gpu "../../ContemporaneoGL"
+import gpu "../../../ContemporaneoGL"
 import RGFW "resources:RGFW"
 import helper "resources:helper"
 

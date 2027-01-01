@@ -56,7 +56,7 @@ main :: proc() {
 	mem_textures := gpu.alloc(1 * size_of(gpu.TextureDescriptor))
 	defer gpu.free(mem_textures)
 
-	gpu.copy(mem_textures, &tex.handle, size_of(tex.handle))
+	gpu.copy(mem_textures, &tex.descriptor, size_of(tex.descriptor))
 	gpu.mem_setResourceBinding(&mem_textures, pipeline, "Textures")
 
 	gpu.setPipeline(pipeline)

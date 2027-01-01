@@ -14,5 +14,5 @@ in VS_OUT {
 };
 
 void main() {
-	FragColor = Color * texture(textures[0], TexCoords);
+	FragColor = Color * mix(texture(textures[0], TexCoords), texture(textures[1], TexCoords), 0.5);
 }

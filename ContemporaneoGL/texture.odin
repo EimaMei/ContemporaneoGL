@@ -70,10 +70,12 @@ TextureViewDescription_default :: #force_inline proc (out: ^TextureViewDescripti
 
 Texture :: struct {
 	id: u32,
-	handle: u64,
+
 	type: Texture_Type,
 	usage: Texture_Usage,
-	format: Texture_Format
+	format: Texture_Format,
+
+	descriptor: TextureDescriptor,
 }
 
 TextureDescriptor :: struct #raw_union {
@@ -206,9 +208,9 @@ createTexture :: proc(desc: Texture_Description, loc := #caller_location) -> (te
 	}
 
 	if .BindlessTextures in ctx.features {
-		tex.handle = gl.GetTextureHandleARB(tex.id)
-		assert(tex.handle != 0)
-		gl.MakeTextureHandleResidentARB(tex.handle)
+		tex.descriptor.bindless = gl.GetTextureHandleARB(tex.id)
+		assert(tex.descriptor.bindless != 0)
+		gl.MakeTextureHandleResidentARB(tex.descriptor.bindless)
 	}
 
 	filter_to_GL :: #force_inline proc(filter: Texture_Filter, mipmap: MipmapMode) -> (res: i32) {
@@ -344,8 +346,8 @@ texture_createView :: proc(tex: Texture, desc: TextureViewDescription, loc := #c
 		layer_count
 	)
 
-	view.handle = gl.GetTextureHandleARB(view.id)
-	gl.MakeTextureHandleResidentARB(view.handle)
+	//view.handle = gl.GetTextureHandleARB(view.id)
+	//gl.MakeTextureHandleResidentARB(view.handle)
 
 	return
 }
@@ -356,7 +358,7 @@ destroyTexture :: proc(tex: Texture) {
 	id := tex.id
 	defer gl.DeleteTextures(1, &id)
 	defer if .BindlessTextures in ctx.features {
-		gl.MakeTextureHandleNonResidentARB(tex.handle)
+		gl.MakeTextureHandleNonResidentARB(tex.descriptor.bindless)
 	}
 }
 
