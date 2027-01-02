@@ -44,7 +44,8 @@ main :: proc() {
 	s1 := gpu.createSwapchain(desc_swapchain)
 	defer gpu.destroySwapchain(s1)
 
-	gpu.Swapchain_Description_default(&desc_swapchain, window2)
+	/* We can make the smaller window use linear RGB for some variety. */
+	gpu.Swapchain_Description_default(&desc_swapchain, window2, format = .SDR_Linear)
 
 	s2 := gpu.createSwapchain(desc_swapchain)
 	defer gpu.destroySwapchain(s2)

@@ -76,7 +76,7 @@ _validate_swapchain :: proc(loc: runtime.Source_Code_Location, check_pipeline :=
 			"Might be a library bug.", loc
 		)
 	}
-	
+
 	gl.GetIntegerv(gl.VERTEX_ARRAY_BINDING, &value)
 	ensure(
 		s.dummy_vao == cast(u32)value,
@@ -104,19 +104,16 @@ _validate_swapchain :: proc(loc: runtime.Source_Code_Location, check_pipeline :=
 	}
 }
 
-_validate_buffer :: proc(loc: runtime.Source_Code_Location, mem: Memory, count, type_size, stride: int, ignore_count := false) {
+_validate_buffer :: proc(loc: runtime.Source_Code_Location, mem: Memory, count, type_size: int, ignore_count := false) {
 	if !context_isEnabled(.Debug_PedanticValidation) { return }
 	value: i64
-
-	stride := stride
-	if stride == 0 { stride = type_size }
 
 	ensure(
 		gl.IsBuffer(mem.id),
 		"Provided memory is not a valid buffer. Either the buffer is genuinely invalid or, if multiple windows are used," +
 		" shared OpenGL context functionality is not being utilized.", loc
 	)
-	ensure(stride == 0 || mem.offset % stride == 0, "Invalid alignment. Most likely the offset is bad.", loc = loc)
+	ensure(type_size == 0 || mem.offset % type_size == 0, "Invalid alignment. Most likely the offset is bad.", loc = loc)
 
 	gl.GetNamedBufferParameteri64v(mem.id, gl.BUFFER_SIZE, &value)
 	ensure(mem.offset >= 0 && mem.offset <= cast(int)value, "Memory's offset is invalid.", loc)
@@ -146,7 +143,7 @@ _validate_pipeline :: proc(loc: runtime.Source_Code_Location, p: ^Pipeline) {
 	)
 }
 
-_validate_draw :: proc(index_type: IndexType, ibo: Memory, index_count: int, loc: runtime.Source_Code_Location) {
+_validate_draw :: proc(index_type: IndexType, ibo: Memory, index_count: int, loc: runtime.Source_Code_Location, ignore_count := false) {
 	if !context_isEnabled(.Debug_PedanticValidation) { return }
 	value: i32
 
@@ -160,7 +157,7 @@ _validate_draw :: proc(index_type: IndexType, ibo: Memory, index_count: int, loc
 	case .Unsigned_32bit: type_size = 4
 	}
 
-	_validate_buffer(loc, ibo, index_count, type_size, 0)
+	_validate_buffer(loc, ibo, index_count, type_size, ignore_count)
 
 	for _, i in s.current_pipeline.resource_bindings {
 		bound_buffer: i32
@@ -185,7 +182,7 @@ _validate_shared_context :: proc(loc: runtime.Source_Code_Location, new_swapchai
 	defer gl.DeleteBuffers(1, &dummy)
 
 	ensure(gl.IsBuffer(dummy), "???", loc = loc)
-	
+
 	swapchainSet(old_swapchain)
 
 	ensure(

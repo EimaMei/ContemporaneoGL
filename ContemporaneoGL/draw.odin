@@ -79,43 +79,45 @@ drawIndexedInstanced :: proc(index_type: IndexType, ibo: Memory, index_count, in
 	)
 }
 
-// TODO: update these
-/*drawIndexedInstancedIndirect :: proc(
-									 IndexType: IndexType,
-									 ibo: Memory,
-									 draw_cmds_buffer: Memory,
-									 draw_start: int) {
-	current_pipeline := ctx.current_swapchain.current_pipeline
-	assert(current_pipeline != nil, "Call 'setPipeline'")
-	_bindBuffer(ibo, .Index)
-	_bindBuffer(draw_cmds_buffer, .DrawIndirectCommand)
+drawIndexedInstancedIndirect :: proc(
+	index_type: IndexType,
+	indices: Memory,
+	draw_cmds: Memory,
+	draw_start: int,
+	loc := #caller_location
+) {
+	_validate_draw(index_type, indices, 0, loc, ignore_count = true)
+	_validate_buffer(loc, draw_cmds, 1, size_of(DrawIndirectCommand))
+	_bindBuffer(indices, .Index)
+	_bindBuffer(draw_cmds, .DrawIndirectCommand)
 
 	gl.DrawElementsIndirect(
-		LUT_TOPOLOGY_TO_OPENGL[current_pipeline.topology],
-		LUT_INDICES_TO_OPENGL[IndexType],
-		cast([^]gl.DrawElementsIndirectCommand)cast(uintptr)(draw_cmds_buffer.offset + draw_start * size_of(DrawIndirectCommand))
+		LUT_TOPOLOGY_TO_OPENGL[ctx.current_swapchain.current_pipeline.topology],
+		LUT_INDICES_TO_OPENGL[index_type],
+		cast([^]gl.DrawElementsIndirectCommand)cast(uintptr)(draw_cmds.offset + draw_start * size_of(DrawIndirectCommand))
 	)
 }
 
 drawIndexedInstancedIndirectMulti :: proc(
-										  IndexType: IndexType,
-										  ibo: Memory,
-										  draw_cmds_buffer: Memory,
-										  draw_start: int,
-										  draw_count: int) {
-	current_pipeline := ctx.current_swapchain.current_pipeline
-	assert(current_pipeline != nil, "Call 'setPipeline'")
-	_bindBuffer(ibo, .Index)
-	_bindBuffer(draw_cmds_buffer, .DrawIndirectCommand)
+	index_type: IndexType,
+	indices: Memory,
+	draw_cmds: Memory,
+	draw_start, draw_count: int,
+	loc := #caller_location
+) {
+	_validate_draw(index_type, indices, 0, loc, ignore_count = true)
+	_validate_buffer(loc, draw_cmds, draw_count, size_of(DrawIndirectCommand))
+	_bindBuffer(indices, .Index)
+	_bindBuffer(draw_cmds, .DrawIndirectCommand)
 
 	gl.MultiDrawElementsIndirect(
-		LUT_TOPOLOGY_TO_OPENGL[current_pipeline.topology],
-		LUT_INDICES_TO_OPENGL[IndexType],
-		cast([^]gl.DrawElementsIndirectCommand)cast(uintptr)(draw_cmds_buffer.offset + draw_start * size_of(DrawIndirectCommand)),
+		LUT_TOPOLOGY_TO_OPENGL[ctx.current_swapchain.current_pipeline.topology],
+		LUT_INDICES_TO_OPENGL[index_type],
+		cast([^]gl.DrawElementsIndirectCommand)cast(uintptr)(draw_cmds.offset + draw_start * size_of(DrawIndirectCommand)),
 		cast(i32)draw_count,
 		0
 	)
-}*/
+}
 
 
 import gl "vendor:OpenGL"

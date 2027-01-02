@@ -77,9 +77,6 @@ Context_Flag :: enum {
 	Debug_OpenGLCallback,
 	/* When an error occurs in the library (as opposed to a warning), the program panics. */
 	Debug_PanicOnError,
-
-	/* Enable sRGB via base OpenGL. */
-	sRGB,
 }
 
 /* TODO */
@@ -221,18 +218,6 @@ createContext :: proc(desc: Context_Description, loc := #caller_location) {
 		gl.DebugMessageCallback(nil, nil)
 	}
 
-	if .sRGB in ctx.flags {
-		gl.Enable(gl.FRAMEBUFFER_SRGB)
-
-		if !gl.IsEnabled(gl.FRAMEBUFFER_SRGB) {
-			ctx.flags &= ~{.sRGB}
-			warning(.MissingFeature, loc)
-		}
-	}
-	else {
-		gl.Disable(gl.FRAMEBUFFER_SRGB)
-	}
-
 	depth_stencil: DepthStencil_Description
 	DepthStencil_Description_default(&depth_stencil)
 	setDepthStencilState(depth_stencil)
@@ -274,6 +259,12 @@ Error :: enum i32 {
 	/* Out of memory. */
 	OutOfMemory,
 
+	/* TODO */
+	SwapchainCreation_WrongColorBitCount,
+	/* TODO */
+	SwapchainCreation_WrongColorType,
+	/* TODO */
+	SwapchainCreation_WrongEncoding,
 	/* TODO */
 	SwapchainCreation_WrongBufferCount,
 

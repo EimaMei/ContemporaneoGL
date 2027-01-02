@@ -5,8 +5,8 @@ Framebuffer :: struct {
 	id: u32
 }
 
-createFrameBuffer :: proc(loc := #caller_location) -> (fb: Framebuffer, is_ok: bool) {
-	_ensure_features({.DirectStateAccess}, loc) or_return
+createFrameBuffer :: proc(loc := #caller_location) -> (fb: Framebuffer) {
+	if !_ensure_features({.DirectStateAccess}, loc) { return }
 	gl.CreateFramebuffers(1, &fb.id)
 	return
 }
@@ -16,7 +16,7 @@ destroyFramebuffer :: proc(fb: Framebuffer) {
 	gl.DeleteFramebuffers(1, &id)
 }
 
-framebuffer_attachTexture :: proc(fb: ^Framebuffer, tex: Texture, loc := #caller_location) -> bool {
+framebuffer_attachTexture :: proc(fb: Framebuffer, tex: Texture, loc := #caller_location) -> bool {
 	_ensure_features({.DirectStateAccess}, loc) or_return
 
 	if tex.usage != .ColorAttachment && tex.usage != .DepthStencilAttachment {

@@ -42,7 +42,9 @@ main :: proc() {
 	/* Create the context. This has to be called once. */
 	gpu.createContext(desc)
 
-	/* TODO */
+	/* TODO
+	 * VSYNC
+	 * SDR */
 	desc_swapchain: gpu.Swapchain_Description
 	gpu.Swapchain_Description_default(&desc_swapchain, win)
 
@@ -108,7 +110,7 @@ main :: proc() {
 
 		/* TODO */
 		desc_render_target: gpu.RenderTarget_Description
-		gpu.RenderTarget_Description_defaultColor(&desc_render_target, color = {0.2, 0.3, 0.3, 1})
+		gpu.RenderTarget_Description_defaultColor(&desc_render_target, color = {0.033, 0.073, 0.073, 1})
 
 		/* TODO */
 		desc_render_pass: gpu.RenderPass_Description

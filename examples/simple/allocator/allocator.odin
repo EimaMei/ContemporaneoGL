@@ -47,7 +47,7 @@ main :: proc() {
 		gpu.Texture_Description_default(
 			&desc_tex,
 			dimensions = {width, height, 0},
-			format = .RGBA8_UnsignedNormalized,
+			format = .sRGBA8_UnsignedNormalized,
 		)
 		
 		tex_1 = gpu.createTexture(desc_tex)
@@ -63,7 +63,7 @@ main :: proc() {
 		gpu.Texture_Description_default(
 			&desc_tex,
 			dimensions = {width, height, 0},
-			format = .RGBA8_UnsignedNormalized,
+			format = .sRGBA8_UnsignedNormalized,
 		)
 		
 		tex_2 = gpu.createTexture(desc_tex)
@@ -109,7 +109,7 @@ main :: proc() {
 		RGFW.pollEvents()
 
 		desc_render_target: gpu.RenderTarget_Description
-		gpu.RenderTarget_Description_defaultColor(&desc_render_target, color = {0.2, 0.3, 0.3, 1})
+		gpu.RenderTarget_Description_defaultColor(&desc_render_target, color = {0.033, 0.073, 0.073, 1})
 
 		desc_render_pass: gpu.RenderPass_Description
 		gpu.RenderPass_Description_default(&desc_render_pass, target_color = {desc_render_target})
